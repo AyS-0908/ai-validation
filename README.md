@@ -12,7 +12,7 @@ The page is written in French for a French reader, in English for anyone else.
 
 | App | What you do |
 |---|---|
-| Claude (web or desktop) | « Plugins », « Add », « Add marketplace », paste `https://github.com/AyS-0908/ai-validation`, then « Add » on the plugin. Turn on « Sync automatically » to get the new versions. |
+| Claude (desktop app) | « Plugins », « Add », « Add marketplace », paste `https://github.com/AyS-0908/ai-validation`, then « Add » on the plugin. Turn on « Sync automatically » to get the new versions. |
 | ChatGPT desktop app (Codex) | Paste the sentence below in a chat. |
 | Antigravity | Paste the sentence below in a chat. |
 

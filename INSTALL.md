@@ -17,10 +17,9 @@ The user pasted one sentence and is not a technical person. Follow the part of t
 ```
 codex plugin marketplace add AyS-0908/ai-validation
 codex plugin add ai-validation@ai-validation
-codex plugin list
 ```
 
-The list shows `ai-validation@ai-validation` as `installed, enabled` → part 4.
+The second command prints `Added plugin` → part 4.
 
 `codex` not found → ask the user to open « Plugins » in the app and say whether a button adds a marketplace from an address; if not, stop and say that this app cannot install the plugin yet.
 

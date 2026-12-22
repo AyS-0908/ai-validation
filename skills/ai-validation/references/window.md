@@ -1,6 +1,6 @@
 # The window inside a conversation
 
-Read when `SKILL.md` § 4 offers the window's install, when the owner asks to install or remove it in a chat app, or when the tool `show-validation-page` refused for another reason than `build`'s `FAIL` lines (showing it needs only `SKILL.md` § 4). Facts checked 2026-12-01 unless tagged. The install needs this skill's `scripts/mcp_app/register.mjs`: a copy of the skill without it (a plugin, a testers' package) offers no install: § Install below is not for it. In ChatGPT (Codex) and Antigravity the plugin brings the window itself: its tool not listed there → Node.js 20 or later is missing, or the app was not restarted since the install; the page goes to his browser meanwhile.
+Read when the owner asks to install or remove the window in a chat app, or when the tool `show-validation-page` refused for another reason than `build`'s `FAIL` lines (showing it needs only `SKILL.md` § 4). Facts checked 2026-12-01 unless tagged. The install needs this skill's `scripts/mcp_app/register.mjs`: a copy of the skill without it (a plugin, a testers' package) offers no install: § Install below is not for it. In ChatGPT (Codex) and Antigravity the plugin brings the window itself: its tool not listed there → Node.js 20 or later is missing, or the app was not restarted since the install; the page goes to his browser meanwhile.
 
 ## What it is
 

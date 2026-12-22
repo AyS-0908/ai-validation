@@ -12,7 +12,7 @@ La page est en français pour un lecteur français, en anglais pour tout autre.
 
 | Appli | Ce que vous faites |
 |---|---|
-| Claude (web ou bureau) | « Plugins », « Ajouter », « Ajouter une marketplace », collez `https://github.com/AyS-0908/ai-validation`, puis « Ajouter » sur le plugin. Activez la synchronisation automatique (« Sync automatically ») pour recevoir les nouvelles versions. |
+| Claude (appli de bureau) | « Plugins », « Ajouter », « Ajouter une marketplace », collez `https://github.com/AyS-0908/ai-validation`, puis « Ajouter » sur le plugin. Activez la synchronisation automatique (« Sync automatically ») pour recevoir les nouvelles versions. |
 | ChatGPT sur ordinateur (Codex) | Collez la phrase ci-dessous dans un chat. |
 | Antigravity | Collez la phrase ci-dessous dans un chat. |
 
