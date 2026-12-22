@@ -1,0 +1,10 @@
+{
+  "name": "ai-validation",
+  "version": "0.1.0",
+  "description": "Put the decisions an AI needs from you on one page of clickable choices, inside the chat, and give it your answers back.",
+  "author": {
+    "name": "AyS-0908"
+  },
+  "homepage": "https://github.com/AyS-0908/ai-validation",
+  "repository": "https://github.com/AyS-0908/ai-validation"
+}

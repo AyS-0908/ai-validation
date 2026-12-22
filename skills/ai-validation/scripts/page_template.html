@@ -1,0 +1,2494 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>__TITLE__</title>
+<meta name="claude:search" content="__T_search__">
+<style>
+/* A self-contained validation page: the objective under the title, then one tab per section. Without its script it shows
+   everything in one column. */
+:root {
+  color-scheme: light;
+  --bg: #fff; --surface: #fff; --soft: #f4f5f7; --ink: #1f2328; --muted: #545c66; --line: #d4d6d9;
+  --accent: #2344b0; --accent-soft: #e6ebfa; --ok-soft: #cbd8f8;
+  --ok: #1b7a4b; --mid: #a86a00; --hard: #b3261e;
+  --unseen: #800020;
+  --chg: #b07400; --chg-soft: #fff4d9;
+  --on-accent: #fff; --mark: #fff0b3;
+  --ui: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: Consolas, "Cascadia Mono", Menlo, "Courier New", monospace;
+}
+/* (real-use 2026-12-18) a dark system setting: the page's own colours from a dark set, on screen only (printed: light);
+   an item keeps its own look (a web page's frame white, a video black) */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #16181c; --surface: #1d2025; --soft: #24282e; --ink: #e6e8eb; --muted: #a9b1ba; --line: #3d434b;
+    --accent: #8fa8ff; --accent-soft: #263257; --ok-soft: #2a3a6e;
+    --ok: #5fd39a; --mid: #f0b44c; --hard: #ff8a80;
+    --unseen: #ff9bb3;
+    --chg: #f0b44c; --chg-soft: #3b3014;
+    --on-accent: #10162b; --mark: #5a4a12;
+  }
+}
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.55; }
+.page { max-width: 78rem; margin: 0 auto; padding: 26px 24px 100px; }
+.top { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.top > * { margin: 0; }
+h1 { font-size: 1.6rem; line-height: 1.2; font-weight: 600; text-wrap: balance; max-width: 46rem; }
+.top p { color: var(--muted); max-width: 46rem; }
+.top .banner { color: var(--ink); font-weight: 600; }
+.noscript { margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
+.wrap, .intro, #finish { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.wrap > *, .intro > *, #finish > * { margin: 0; min-width: 0; }
+h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; text-wrap: balance; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+h3.sub { font-size: 1rem; font-weight: 600; margin-top: 8px; }
+.wrap > ul, .wrap > ol, .intro ul, .intro ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+li ul { margin-top: 6px; padding-left: 1.3em; }
+blockquote { border-left: 3px solid var(--line); padding-left: 14px; color: var(--muted); font-style: italic; }
+hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--soft); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+pre { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; font-size: 13.5px; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: anywhere; white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+button { font: inherit; font-size: 14.5px; cursor: pointer; color: var(--accent); background: var(--surface); border: 1px solid var(--accent); border-radius: 4px; padding: 6px 12px; touch-action: manipulation; }
+button:hover { background: var(--soft); }
+button.primary { color: var(--surface); background: var(--accent); font-weight: 600; }
+button.primary:hover { filter: brightness(1.12); background: var(--accent); }
+button:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; width: 100%; box-sizing: border-box; resize: vertical; }
+summary { touch-action: manipulation; }
+
+/* (Pass 86, O15) the bar, on screen from the first scroll; (Pass 97, T22) its tabs drawn as buttons, the row wrapping onto
+   as many lines as it needs (every tab on screen, no sideways scroll), the selected one filled as « Suivant » is; the bar
+   scrolls away with the page when it takes more than a third of the window's height (.loose, set by fit()); a refused save
+   in red */
+#bar { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 6px; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 0 10px; margin: 0 0 22px; }
+#bar.loose { position: static; }
+#tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { flex: none; max-width: 100%; text-align: left; overflow-wrap: anywhere; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-weight: 600; }
+.tab:hover { background: var(--accent-soft); }
+.tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.panel > .next { align-self: flex-end; margin-top: 18px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; color: var(--ink); padding: 5px 12px; font-size: 14px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#mode { flex-basis: 100%; margin: 0; font-size: 13.5px; }
+#mode:not(.err) { display: none; }
+#mode.err, #fin-mode.err, #validated.err { color: var(--hard); font-weight: 600; }
+
+/* the introduction; (Pass 86, O15) with the script: under the title, the objective after « 🎯 » (drawn here, never written
+   into its text), the hint, then the other chapters in one closed « Contexte », all at the hint's size */
+.intro { gap: 0; max-width: 46rem; font-size: 15px; line-height: 1.55; }
+.intro:empty { display: none; }
+.intro > h2 { font-size: 1.05rem; margin-top: 12px; padding-top: 12px; }
+.intro > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.js .intro { gap: 6px; margin-bottom: 14px; font-size: 13.5px; }
+.js .intro > .hint { margin: 0; }
+#goal { position: relative; display: flex; flex-direction: column; gap: 6px; padding-left: 1.75em; }
+#goal > * { margin: 0; min-width: 0; }
+#goal::before { content: "🎯"; position: absolute; left: 0; top: 0; }
+#goal > h2, .js .tabhead, .js #own > summary { display: none; }
+#ctx > summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+#ctx > :not(summary) { margin: 8px 0 0; font-size: 15px; }
+#ctx h2 { font-size: 15px; margin-top: 12px; padding: 0; border: 0; }
+/* (Pass 85) a word the glossary defines, a key question's mark: its definition (aria-description) in one box beside it */
+.tip { text-decoration: underline dotted var(--accent); text-underline-offset: 3px; cursor: help; }
+.tip.key { text-decoration: none; }
+#tip { position: absolute; z-index: 40; max-width: min(22rem, calc(100vw - 16px)); padding: 6px 10px; background: var(--ink); color: var(--bg); border-radius: 6px; font-size: 13.5px; font-weight: 400; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+
+/* the questions; (Pass 86) a tab per chapter holding cards, its heading the tab's name; a chapter with no card in a tab
+   opens on its heading, in capitals, blue on a light-blue band */
+.panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel > * { margin: 0; min-width: 0; }
+.js .panel > h2 { text-transform: uppercase; letter-spacing: 0.04em; font-size: 17px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 6px 12px; border-radius: 6px; border-top: 0; }
+.wrap > h2:first-child { margin-top: 0; }
+.fact { font-weight: 600; margin: 8px 0 0; }
+.q, .v { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; font-size: 16px; line-height: 1.5; scroll-margin-top: calc(var(--bar, 0px) + 12px); }
+.question-fold { padding: 0 20px; }
+.question-fold > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 18px 0; }
+.question-fold > summary::-webkit-details-marker, .own-fold > summary::-webkit-details-marker { display: none; }
+.question-fold > summary::before, .own-fold > summary::before { content: ""; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid var(--accent); flex: none; }
+.question-fold[open] > summary::before, .own-fold[open] > summary::before { transform: rotate(90deg); }
+.question-fold[open] > summary { border-bottom: 1px solid var(--line); }
+.q header, .v header { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.qn { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+/* (audit 14 F2) the card's own title only: a heading of an item's text (`.doc`, a column) never takes its basis as a height */
+.q header h3, .v header h3 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 600; flex: 1 1 14rem; min-width: 0; text-wrap: balance; }
+/* (Pass 69, owner O3) a card not opened yet on this device: its title in bordeaux (9.9:1 on the card); (Pass 86) and the name
+   of a tab holding a card still to deal with or not opened; (Pass 97) the selected tab stays white on its fill, its cards'
+   own titles in bordeaux */
+[data-unseen] > .question-fold > summary h3, .tab[data-left]:not([aria-selected="true"]) { color: var(--unseen); }
+.state { display: none; font-size: 12.5px; color: var(--muted); }
+.is-none .state, .is-flou .state, .is-fresh .state, .is-moot .state { display: inline; }
+.is-none .state, .is-flou .state, .is-fresh .state { color: var(--ink); font-weight: 600; }
+.q .decision, .v .decision { flex-basis: 100%; font-size: 14px; color: var(--muted); }
+.q .decision strong, .v .decision strong { color: var(--ink); }
+/* the context, as labelled rows */
+.q dl, .v dl { margin: 18px 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.q dl div, .v dl div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 2px 12px; }
+.q dt, .v dt { color: var(--muted); font-size: 13.5px; padding-top: 1px; }
+.q dd, .v dd { margin: 0; }
+.mootline { margin: 16px 0; color: var(--muted); font-style: italic; border-left: 3px solid var(--line); padding-left: 10px; }
+.q.is-moot fieldset, .q.is-moot .comment, .q.is-moot > textarea { opacity: 0.5; }
+/* an item to validate: its text as a sheet, its state word (« à corriger » in red, else none: Pass 62) */
+.is-ok .state, .is-fix .state { display: inline; }
+.is-fix .state { color: var(--hard); font-weight: 600; }
+/* (Pass 96, T21) its verdict: « Ok » / « Corriger » (owner 2026-12-15, audit 14 F1; `bon pour moi` / `à corriger` in the
+   copied text), one pressed: « Ok » filled in a light blue, « Corriger » in the accent blue (« Ok » the lighter, both seen
+   at a glance); « Ok » refused while a comment asks a change, the line under them saying why. Made by the script: a viewer
+   with no script shows none */
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 16px 0 0; }
+.verdict .seg button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+.verdict .seg button[data-verdict="ok"][aria-pressed="true"] { background: var(--ok-soft); color: var(--accent); }
+.verdict .seg button[data-verdict="fix"][aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.verdict .hold { margin: 0; flex-basis: 100%; font-size: 13.5px; color: var(--hard); }
+.doc { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 18px 0; display: flex; flex-direction: column; gap: 10px; max-width: 40rem; font-size: 15.5px; }
+.doc > * { margin: 0; min-width: 0; }
+.doc ul, .doc ol { padding-left: 1.3em; }
+/* (real-use 2026-12-18) a later round: a block of an item's text changed or added since his last reading (`build` adds the
+   class, no element), its pencil drawn here (never text: a selection or an excerpt never holds it); the line saying how many */
+.doc > .chg { position: relative; border-left: 3px solid var(--chg); background: var(--chg-soft); padding: 4px 1.9em 4px 10px; border-radius: 0 4px 4px 0; }
+.doc > ul.chg, .doc > ol.chg { padding-left: calc(1.3em + 7px); }
+.doc > .chg::before { content: "✏️"; position: absolute; right: 6px; top: 4px; font-size: 13px; line-height: 1.4; user-select: none; }
+.chgline { margin: 14px 0 -8px; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+/* an image to validate: a click is a point, a drag a frame (the mockup's poster); pins and frames in % of the image */
+.pichint { margin: 18px 0 0; color: var(--muted); font-size: 13.5px; }
+.pic { position: relative; width: fit-content; max-width: 100%; margin: 8px 0 18px; border: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+.pic img { display: block; max-width: 100%; height: auto; }
+.pic .layer { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.zone { position: absolute; box-sizing: border-box; border: 2px solid var(--accent); background: rgba(35, 68, 176, 0.12); border-radius: 3px; pointer-events: none; }
+.pin, .pin:hover { position: absolute; transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; border: 2px solid var(--surface); background: var(--accent); color: var(--on-accent); font: 600 12px/20px var(--ui); text-align: center; z-index: 3; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.pic .pin { scroll-margin-top: calc(var(--bar, 0px) + 24px); }
+/* a video to validate (Pass 17): the page's own player (the mockup's), the picture at the card's width, its bar under it; a
+   pin on the picture shows at its second only, a numbered pin on the track at its second */
+.player { max-width: 40rem; margin: 8px 0 18px; border: 1px solid var(--line); border-radius: 6px; overflow: clip; background: var(--surface); }
+.player .pic { width: 100%; margin: 0; border: 0; }
+.pic video { display: block; width: 100%; height: auto; background: #000; }
+.vbar { display: none; }
+.js .vbar { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
+.time { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.track { position: relative; height: 28px; cursor: pointer; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--line); }
+.fill { position: absolute; left: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.head { position: absolute; top: 7px; width: 14px; height: 14px; margin-left: -7px; box-sizing: border-box; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); pointer-events: none; }
+.track .pin, .track .pin:hover { top: 0; transform: translate(-50%, -6px); min-width: 20px; height: 20px; padding: 0 5px; font-size: 11px; line-height: 16px; }
+/* (real-use 2026-12-18) a video's finer controls, a row of their own under the bar (several on a narrow screen): the
+   steps, the speed, « Plein écran »; the refusal line under them; full screen: the picture as large as the screen lets it,
+   its pins kept on it (the picture's box keeps the video's own shape), the bar under it */
+.vmore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.vmore button { padding: 4px 10px; font-size: 13.5px; }
+.vmore select { font: inherit; font-size: 13.5px; color: var(--accent); background: var(--surface); border: 1px solid var(--accent); border-radius: 4px; padding: 4px 6px; }
+.track:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fullno { margin: 0; padding: 0 12px 10px; color: var(--hard); font-size: 14px; }
+.player:fullscreen { max-width: none; margin: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; justify-content: center; background: #000; }
+.player:fullscreen .pic.vid { width: min(100%, calc((100vh - 140px) * var(--ar, 1.7778))); margin: 0 auto; }
+.player:fullscreen .vbar, .player:fullscreen .fullno { background: var(--surface); }
+/* a sound to validate (Pass 23): the video's bar with no picture above it, « Commenter à ce moment » on its own row */
+.js .snd .vbar { border-top: 0; }
+.snd .at { grid-column: 1 / -1; justify-self: start; }
+/* a web page to validate (Pass 18, the mockup's card 3): its bar (« Commentaires » / « Test », « Ordinateur » /
+   « Téléphone »), the page in a frame at its document's height, 390 px wide on « Téléphone »; the outline under the pointer and
+   the pins are drawn by this page over the frame, never written into the page shown */
+.sitebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 18px 0 8px; }
+.sitebar .seg { display: none; background: var(--surface); }
+.js .sitebar .seg { display: inline-flex; }
+/* (owner 2026-12-13) the bar follows the scroll: it stays just under the page's bar while its card is on screen, over the
+   frame (its outline and pins under it); a pin a jump brings in view lands below it */
+.js .sitebar { position: sticky; top: var(--bar, 0px); z-index: 10; background: var(--soft); margin-top: 10px; padding: 8px 0; }
+.js .site .pin { scroll-margin-top: calc(var(--bar, 0px) + 96px); }
+.stage { margin: 0 0 18px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.site { position: relative; margin: 0 auto; width: 100%; background: #fff; }
+.site.phone { width: 390px; max-width: 100%; box-shadow: -1px 0 var(--line), 1px 0 var(--line); }
+.site iframe { display: block; width: 100%; height: 420px; border: 0; background: #fff; }
+.sitehl { position: absolute; box-sizing: border-box; border: 2px dashed var(--accent); border-radius: 3px; pointer-events: none; z-index: 2; }
+.site .pin { scroll-margin-top: calc(var(--bar, 0px) + 24px); }
+fieldset { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }
+.opt:hover { border-color: var(--accent); }
+.opt:has(input:checked), .opt:has(.reco) { border-color: var(--accent); }
+.opt:has(input:checked) { box-shadow: inset 3px 0 var(--accent); }
+.opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt:has(input:disabled) { cursor: default; }
+.opt input { margin-top: 4px; accent-color: var(--accent); flex: none; }
+.letter { font: 600 14px/1.7 var(--ui); flex: none; }
+.txt { min-width: 0; flex: 1 1 auto; }
+.opt.alt { border-style: dashed; color: var(--muted); }
+.eff { display: inline-block; white-space: nowrap; font-size: 12.5px; color: var(--muted); margin: 6px 0 0 8px; }
+.eff::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--ok); }
+.eff-1::before { background: var(--mid); }
+.eff-2::before { background: var(--hard); }
+.reco { display: inline-block; white-space: nowrap; font-size: 11.5px; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); padding: 0 6px; border-radius: 8px; margin-left: 8px; }
+.why, .fx { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
+.alternatives { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.alternatives .opt { background: transparent; padding: 5px 0; border: 0; min-height: 32px; align-items: center; }
+.alternatives .opt:has(input:checked) { box-shadow: none; font-weight: 600; }
+.notelabel { font-size: 13px; color: var(--muted); }
+.comment { border-top: 1px solid var(--line); margin: 16px 0 20px; padding-top: 10px; }
+.comment summary { color: var(--muted); cursor: pointer; font-size: 14px; }
+.comment .notelabel { display: block; margin: 8px 0; }
+.comment textarea { min-height: 84px; }
+.nextcard { display: block; margin: -8px 0 4px auto; }
+.prev { margin: 16px 0; font-size: 14px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.prevlabel { font-size: 12.5px; }
+.prevtext { color: var(--ink); }
+.own-fold, .remarks, .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
+.own-fold { scroll-margin-top: calc(var(--bar, 0px) + 12px); }
+.own-fold > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 18px 20px; cursor: pointer; }
+.own-fold h2, .remarks h2, .box h2 { margin: 0; padding: 0; border: 0; color: var(--ink); font-size: 17px; }
+.own-fold > p { margin: 0 20px 20px; }
+.dlist { list-style: none; margin: 0; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15.5px; }
+.d { display: flex; flex-direction: column; gap: 6px; scroll-margin-top: calc(var(--bar, 0px) + 12px); }
+.d.is-off .opt { border-style: dashed; color: var(--muted); }
+.dnote { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 2px solid var(--line); }
+/* (Pass 85) « 💬 Commenter » beside a decision, outside its box's label; a page with no script has no use for it */
+.dcm { align-self: flex-start; font-size: 13.5px; padding: 2px 8px; }
+body:not(.js) .dcm { display: none; }
+
+/* « ✅ Validation »: what is left, the remarks, Valider */
+#finish { max-width: 52rem; }
+.box { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+#left { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+#left a { color: var(--accent); font-weight: 600; }
+.remarks { padding: 18px 20px; }
+.remarks .notelabel { display: block; margin: 8px 0; }
+.remarks textarea { min-height: 96px; }
+.end { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; font-size: 15px; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: calc(var(--bar, 0px) + 12px); }
+.end p { margin: 0; }
+.end > p { color: var(--muted); font-size: 14px; }
+.end .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.end .row button { min-height: 42px; }
+/* (owner 2026-12-15, audit 14 F5) the copy button beside « Valider », its brief notice */
+#copyit { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; padding: 0 10px; color: var(--accent); }
+#copied { font-size: 14px; color: var(--muted); }
+#copied.err { color: var(--hard); font-weight: 600; }
+.textfold summary { color: var(--muted); cursor: pointer; font-size: 14px; }
+.textfold textarea { margin-top: 10px; }
+#dump { font-family: var(--mono); font-size: 13px; min-height: 160px; }
+dialog { border: 1px solid var(--line); border-radius: 8px; padding: 20px; width: 32rem; max-width: calc(100vw - 32px); box-sizing: border-box; color: var(--ink); background: var(--surface); font-size: 15px; line-height: 1.5; }
+dialog::backdrop { background: rgba(10, 14, 22, 0.55); }
+dialog h2 { margin: 0 0 10px; padding: 0; border: 0; font-size: 1.2rem; }
+dialog ul { margin: 0 0 10px; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+dialog p { margin: 0 0 14px; color: var(--muted); }
+dialog .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+/* comments on the page's text: the button over selected words, the window by the passage, the marks, the list in « ✅ Validation » */
+.hint { margin: -6px 0 0; color: var(--muted); font-size: 13.5px; }
+#cbtn { position: absolute; z-index: 30; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+mark.cm { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2px; scroll-margin-top: calc(var(--bar, 0px) + 12px); cursor: pointer; }
+mark.cm sup { font: 600 10px/1 var(--ui); color: var(--accent); margin-left: 2px; }
+#cwin { margin: 0; inset: auto; width: min(24rem, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 14px; font-size: 14.5px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); }
+#cwin[open] { display: flex; flex-direction: column; gap: 10px; }
+#cwin::backdrop { background: rgba(10, 14, 22, 0.15); }
+#cwin h2 { margin: 0; font-size: 1rem; }
+#cwin p { margin: 0; }
+#cw-where { font-size: 13.5px; overflow-wrap: anywhere; }
+#cw-why { color: var(--hard); font-weight: 600; }
+#cwin textarea { min-height: 64px; }
+#cw-drop { margin-right: auto; }
+/* (owner 2026-12-13) the window's head: its title, « × » (« Annuler »'s action) at its right; the tick « C'est une question » */
+.cw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#cw-x { flex: none; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 2px 6px; min-width: 32px; min-height: 32px; }
+#cw-x:hover { color: var(--ink); }
+.cw-q { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.cw-q input { margin: 0; accent-color: var(--accent); }
+#clist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 15px; }
+#clist li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#clist .cnum { min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: var(--accent); color: var(--on-accent); font: 600 12px/22px var(--ui); text-align: center; }
+#clist .what { overflow-wrap: anywhere; }
+#clist .where { grid-column: 2; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#clist .acts { grid-column: 2; display: flex; gap: 6px; }
+#clist .acts button { border: 0; background: none; padding: 2px 4px; font-size: 13.5px; }
+.empty { color: var(--muted); }
+@media (max-width: 560px) {
+  .page { padding: 22px 16px 80px; }
+  h1 { font-size: 1.45rem; }
+  .tab { padding: 6px 8px; font-size: 14px; }
+  .q dl div, .v dl div { grid-template-columns: minmax(0, 1fr); }
+  .question-fold { padding: 0 14px; }
+  .q header h3, .v header h3 { font-size: 16px; }
+  .opt { padding: 11px 10px; }
+  .own-fold > summary { padding: 16px 14px; }
+  .dlist { padding: 0 14px 16px; }
+  .remarks, .end, .box { padding: 16px; }
+  .end .row button { flex: 1 1 9rem; }
+  .end .row #copyit { flex: none; }
+}
+/* (Pass 86) printed: every tab's panel in file order with its heading; no bar, no « Suivant »; (Pass 96) no item's buttons */
+@media print {
+  #bar, .next, .verdict, .nextcard, .fullno { display: none !important; }
+  [role="tabpanel"][hidden] { display: block !important; }
+  #goal > h2, .js .tabhead, .js #own > summary { display: block; }
+}
+</style>
+</head>
+<body data-fp="__FP__" data-seed="__SEED__" data-job="__JOB__" data-lang="__LANG__">
+<div class="page">
+<header class="top">
+<h1>__H1__</h1>
+__BANNER__
+__LEDE__
+<!-- The bar, shown by the script. The selftest pins in it the tabs' row, the open items, the chapter menu and the status
+     line: the script writes one tab per section (Pass 86), the open items become « Ce qui reste » in « ✅ Validation », the
+     chapter menu is not shown; (Pass 97, T22) no progress bar. -->
+<nav class="rail" id="bar" aria-label="__T_bar__" hidden>
+  <div id="tabs" role="tablist" aria-label="__T_tabs__"></div>
+  <ul id="rail-list" hidden></ul>
+  <select id="jump" hidden aria-label="__T_jump__"><option value="">__T_jump_first__</option>__TOC__</select>
+  <span id="mode" role="status"></span>
+</nav>
+</header>
+<noscript><p class="noscript">__T_noscript__</p></noscript>
+
+<div class="layout">
+<div class="side">
+<aside class="intro" id="intro" aria-label="__T_intro__">__INTRO__</aside>
+</div>
+
+<main class="wrap">
+__BODY__
+<details class="own-fold" id="own" tabindex="-1"><summary><h2>__T_own_tab__</h2></summary>__OWN__</details>
+<div class="remarks" id="remarks" aria-labelledby="remarks-title">
+  <h2 id="remarks-title">__T_remarks__</h2>
+  <label class="notelabel" for="remark">__T_remark_label__</label>
+  <textarea id="remark" rows="3"></textarea>
+</div>
+<div class="end" id="fin" tabindex="-1">
+  <p id="fin-how">__T_fin_how__</p>
+  <div class="row"><button type="button" id="validate" class="primary">__T_validate__</button><button type="button" id="copyit" aria-label="__T_copy__" title="__T_copy__"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 4H6a2 2 0 0 0-2 2v11" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" id="unvalidate" hidden>__T_unvalidate__</button><span id="copied" role="status"></span></div>
+  <p id="fin-mode"></p>
+  <span id="validated" role="status" hidden></span>
+  <textarea id="dump" readonly aria-label="__T_dump__"></textarea>
+</div>
+</main>
+</div>
+</div>
+
+<button type="button" id="cbtn" class="primary" hidden>__T_comment_btn__</button>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="cwin" aria-labelledby="cw-title">
+  <div class="cw-head"><h2 id="cw-title">__T_cw_title__</h2><button type="button" id="cw-x" aria-label="__T_close__" title="__T_close__">×</button></div>
+  <p id="cw-where"></p>
+  <div id="cw-new-box" hidden><label class="notelabel" for="cw-new">__T_new_text__</label><textarea id="cw-new" rows="3"></textarea></div>
+  <label class="notelabel" for="cw-words">__T_cw_words__</label>
+  <textarea id="cw-words" rows="3" placeholder="__T_cw_hint__"></textarea>
+  <p id="cw-why" role="alert" hidden></p>
+  <label class="cw-q" for="cw-q"><input type="checkbox" id="cw-q"> __T_cw_q__</label>
+  <div class="row"><button type="button" id="cw-drop" hidden>__T_delete__</button><button type="button" id="cw-no">__T_cancel__</button><button type="button" id="cw-yes" class="primary">__T_save__</button></div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  // (English page, owner SPEC O20, O21) every text this script shows or copies, in French and in English: one table, strict
+  // JSON (the selftest reads it so), the same bytes on every page (the window compares the script with the template's). The
+  // French texts are those written here before the table, byte for byte; the English ones use the owner's approved words.
+  // A text's varying parts are named `{name}` (fill()). The `w_` texts are the copied text's words, those `read` takes
+  // (validation.py VOCAB); `w_req` follows REQ. What is stored (a choice, a request word, an anchor, an id) never changes.
+  var T = {
+    "fr": {
+      "chip_flou": "pas clair", "chip_none": "à traiter", "chip_moot": "sans objet ({q} ≠ {x})", "state_fix": "à corriger",
+      "fresh_1": "débloquée : à voir", "fresh_2": "choix modifiés : à revoir", "fresh_3": "rouverte : à revoir", "fresh_4": "nouvelle : à voir",
+      "alt_other": "Autre réponse", "alt_unclear": "Pas clair", "note": "Commentaires (optionnel)",
+      "note_unclear": "Qu’est-ce qui n’est pas clair ?", "ph_unclear": "Qu'est-ce qui n'est pas clair ?",
+      "verdict": "Votre avis", "ok": "Ok", "fix": "Corriger",
+      "hold": "Un commentaire demande une modification : « Corriger » tient tant qu'il reste.",
+      "next_card": "Carte suivante", "context": "Contexte",
+      "hint_click": "💡 Pour commenter : sélectionnez des mots, ou cliquez sur {what}.", "hint_or": " ou ",
+      "hint_select": "💡 Sélectionnez des mots pour les commenter.",
+      "an_image": "une image", "a_video": "une vidéo", "a_page": "une page web",
+      "questions": "Questions", "own_tab": "☑️ Décisions IA", "finish": "✅ Validation", "next": "Suivant : {name}",
+      "left": "Ce qui reste", "left_none": "Questions sans réponse", "left_flou": "Questions marquées « pas clair »",
+      "left_kept": "Conseils gardés par défaut, sans y toucher", "left_on": "Décisions de l'IA gardées",
+      "left_off": "Décisions décochées, à rediscuter", "left_closed": "Cartes pas encore ouvertes", "colon": " : ",
+      "notes": "Mes commentaires ({n})", "notes_none": "Aucun commentaire.", "dump_fold": "Voir le texte que l’IA lira",
+      "see": "voir", "edit": "modifier", "drop": "supprimer", "comment_n": "Commentaire {n}", "comment_at": "Commentaire {n}, à {t}",
+      "quoted": "« {x} »", "spot_page": "page « {x} »", "spot_sound": "son, à {t}", "spot_image": "image, ", "spot_video": "vidéo, ",
+      "spot_point": "point ", "spot_zone": "zone ", "spot_at": "à {t} ", "ask_change": "modification", "ask_new": " → « {n} »",
+      "r_words": "Écrivez vos mots : ce que vous demandez pour {what}", "r_page": "cet élément de la page.",
+      "r_sound": "ce moment du son.", "r_passage": "ce passage.", "r_image": "cet endroit de l'image.", "r_video": "ce moment de la vidéo.",
+      "r_image_rewrite": "Une image n'a pas de texte à réécrire.", "r_video_rewrite": "Une vidéo n'a pas de texte à réécrire.",
+      "r_sound_rewrite": "Un son n'a pas de texte à réécrire.", "r_new_empty": "Écrivez le nouveau texte.",
+      "r_new_same": "Le nouveau texte est le même que le passage : changez-le.", "r_question": "Écrivez votre question.",
+      "r_change_text": "Écrivez ce qu'il faut modifier, ou changez le texte.", "r_change": "Écrivez ce qu'il faut modifier.",
+      "st_slow": "Enregistrement en ligne indisponible : cliquez le bouton copier, puis collez vos réponses dans le chat.",
+      "st_connect": "Connexion à l'enregistrement en ligne…",
+      "st_fail_kept": "Enregistrement en ligne impossible : vos réponses restent sur cet appareil ; copiez-les avant de fermer la page.",
+      "st_fail_lost": "Enregistrement en ligne impossible ni sur cet appareil : copiez vos réponses avant de fermer la page.",
+      "st_refused_kept": "Non enregistré en ligne : vos réponses restent sur cet appareil ; copiez-les avant de fermer la page.",
+      "st_refused_lost": "Non enregistré en ligne ni sur cet appareil : copiez vos réponses avant de fermer la page.",
+      "st_on": "Enregistrement en ligne actif : chaque clic est sauvegardé.",
+      "st_local": "Gardé sur cet appareil : vous pouvez fermer la page et y revenir, vos réponses restent.",
+      "st_none": "Enregistrement impossible sur cet appareil : copiez vos réponses avant de fermer la page.",
+      "how_window": "Validez pour envoyer vos réponses au chatbot. Par sécurité, copiez également si le chatbot redemande les réponses.",
+      "how_online": "« Valider » enregistre en ligne et copie vos réponses en secours : écrivez ensuite « fait » dans le chat.",
+      "how_local": "« Valider » copie vos réponses : collez-les ensuite dans votre chatbot.",
+      "validated_on": "Validé le {when}", "when_at": " à ",
+      "said_claude": " : Valider > Envoyer vos réponses du chat.",
+      "said_sent": " : réponses transmises. Si elles restent dans la zone de message du chat, appuyez sur Envoyer.",
+      "said_context": " : envoi direct refusé, réponses transmises à l’IA ; écrivez « fait » dans le chat.",
+      "said_online_copied": " : enregistré en ligne, réponses copiées en secours ; écrivez « fait » dans le chat.",
+      "said_online_select": " : enregistré en ligne, écrivez « fait » dans le chat ; copie de secours : texte sélectionné ci-dessous.",
+      "said_copied": " : réponses copiées, collez-les dans votre chatbot.",
+      "said_select": " : copie impossible, faites Ctrl+C sur le texte sélectionné ci-dessous.",
+      "sending": "Envoi en cours…", "late": "Pas de réponse du chat : cliquez le bouton copier, puis collez vos réponses dans le chat.",
+      "stale_page": "Validation du {when} donnée sur une version précédente de la page : validez à nouveau.",
+      "stale_questions": "Questions modifiées depuis la validation du {when} : validez à nouveau.",
+      "stale_answers": "Réponses modifiées depuis la validation du {when} : validez à nouveau.",
+      "copied": "Réponses copiées", "copy_failed": "Copie impossible : faites Ctrl+C sur le texte sélectionné ci-dessous.",
+      "play": "Lecture", "pause": "Pause", "full": "Plein écran", "full_exit": "Quitter le plein écran", "decimal": ",",
+      "away": "Cette page a voulu aller ailleurs : elle a été rechargée.",
+      "away_stop": "Cette page a voulu aller ailleurs trop souvent : son script est arrêté ici.",
+      "w_default": "par défaut", "w_other": "autre", "w_unclear": "pas clair", "w_moot": "sans objet", "w_ok": "bon pour moi",
+      "w_fix": "à corriger", "w_off": "décoché", "w_remark": "remarque", "w_stamp": "VALIDÉ", "w_at": "à", "w_text": "texte",
+      "w_req": ["changer", "ajouter", "supprimer", "question", "réécrire"]
+    },
+    "en": {
+      "chip_flou": "unclear", "chip_none": "to deal with", "chip_moot": "not applicable ({q} ≠ {x})", "state_fix": "to fix",
+      "fresh_1": "unlocked: to review", "fresh_2": "choices changed: review again", "fresh_3": "reopened: review again",
+      "fresh_4": "new: to review",
+      "alt_other": "Other answer", "alt_unclear": "Unclear", "note": "Comments (optional)",
+      "note_unclear": "What is unclear?", "ph_unclear": "What is unclear?",
+      "verdict": "Your verdict", "ok": "Ok", "fix": "Fix",
+      "hold": "A comment asks for a change: “Fix” holds while it remains.",
+      "next_card": "Next card", "context": "Context",
+      "hint_click": "💡 To comment: select words, or click on {what}.", "hint_or": " or ",
+      "hint_select": "💡 Select words to comment on them.",
+      "an_image": "an image", "a_video": "a video", "a_page": "a web page",
+      "questions": "Questions", "own_tab": "☑️ AI decisions", "finish": "✅ Validation", "next": "Next: {name}",
+      "left": "What remains", "left_none": "Unanswered questions", "left_flou": "Questions marked “unclear”",
+      "left_kept": "Advice kept by default, untouched", "left_on": "AI decisions kept",
+      "left_off": "Decisions unticked, to discuss again", "left_closed": "Cards not opened yet", "colon": ": ",
+      "notes": "My comments ({n})", "notes_none": "No comments.", "dump_fold": "See the text the AI will read",
+      "see": "view", "edit": "edit", "drop": "delete", "comment_n": "Comment {n}", "comment_at": "Comment {n}, at {t}",
+      "quoted": "“{x}”", "spot_page": "page “{x}”", "spot_sound": "sound, at {t}", "spot_image": "image, ", "spot_video": "video, ",
+      "spot_point": "point ", "spot_zone": "area ", "spot_at": "at {t} ", "ask_change": "change", "ask_new": " → “{n}”",
+      "r_words": "Write what you want for {what}", "r_page": "this element of the page.",
+      "r_sound": "this moment of the sound.", "r_passage": "this passage.", "r_image": "this spot of the image.",
+      "r_video": "this moment of the video.",
+      "r_image_rewrite": "An image has no text to rewrite.", "r_video_rewrite": "A video has no text to rewrite.",
+      "r_sound_rewrite": "A sound has no text to rewrite.", "r_new_empty": "Write the new text.",
+      "r_new_same": "The new text is the same as the passage: change it.", "r_question": "Write your question.",
+      "r_change_text": "Write what should change, or change the text.", "r_change": "Write what should change.",
+      "st_slow": "Online saving unavailable: click the copy button, then paste your answers into the chat.",
+      "st_connect": "Connecting to online saving…",
+      "st_fail_kept": "Online saving failed: your answers stay on this device; copy them before closing the page.",
+      "st_fail_lost": "Saving failed online and on this device: copy your answers before closing the page.",
+      "st_refused_kept": "Not saved online: your answers stay on this device; copy them before closing the page.",
+      "st_refused_lost": "Not saved online nor on this device: copy your answers before closing the page.",
+      "st_on": "Online saving on: every click is saved.",
+      "st_local": "Saved on this device: you can close the page and come back, your answers stay.",
+      "st_none": "Saving is not possible on this device: copy your answers before closing the page.",
+      "how_window": "Validate to send your answers to the chatbot. To be safe, also copy them in case the chatbot asks for the answers again.",
+      "how_online": "“Validate” saves online and copies your answers as a backup: then write “done” in the chat.",
+      "how_local": "“Validate” copies your answers: then paste them into your chatbot.",
+      "validated_on": "Validated on {when}", "when_at": " at ",
+      "said_claude": ": answers handed to the chat. If it asks to send them, press Send.",
+      "said_sent": ": answers handed over. If they stay in the chat's message box, press Send.",
+      "said_context": ": direct sending refused, answers handed to the AI; write “done” in the chat.",
+      "said_online_copied": ": saved online, answers copied as a backup; write “done” in the chat.",
+      "said_online_select": ": saved online, write “done” in the chat; backup copy: the text selected below.",
+      "said_copied": ": answers copied, paste them into your chatbot.",
+      "said_select": ": copy failed, press Ctrl+C on the text selected below.",
+      "sending": "Sending…", "late": "No answer from the chat: click the copy button, then paste your answers into the chat.",
+      "stale_page": "Your validation of {when} was made on an earlier version of the page: validate again.",
+      "stale_questions": "Questions changed since your validation of {when}: validate again.",
+      "stale_answers": "Answers changed since your validation of {when}: validate again.",
+      "copied": "Answers copied", "copy_failed": "Copy failed: press Ctrl+C on the text selected below.",
+      "play": "Play", "pause": "Pause", "full": "Full screen", "full_exit": "Exit full screen", "decimal": ".",
+      "away": "This page tried to go elsewhere: it was reloaded.",
+      "away_stop": "This page tried to go elsewhere too often: its script is stopped here.",
+      "w_default": "default", "w_other": "other", "w_unclear": "unclear", "w_moot": "not applicable", "w_ok": "approved",
+      "w_fix": "to fix", "w_off": "unticked", "w_remark": "remark", "w_stamp": "VALIDATED", "w_at": "at", "w_text": "text",
+      "w_req": ["change", "add", "remove", "question", "rewrite"]
+    }
+  };
+  var LANG = Object.prototype.hasOwnProperty.call(T, document.body.dataset.lang) ? document.body.dataset.lang : "fr", S = T[LANG];
+  document.documentElement.lang = LANG;
+  // a text of the page's language, each `{name}` in it replaced by o[name] (a value's own braces are never read again)
+  function fill(key, o) { return S[key].replace(/\{(\w+)\}/g, function (all, k) { return String(o[k]); }); }
+  // (Pass 80) One saved state per VALIDATION, its identity (`data-job`, the folder's validation.id): two folders holding the
+  // same questions are two jobs, and a window shows every page at one address; a page moved keeps its answers on this device.
+  var JOB = document.body.getAttribute("data-job") || "";
+  var KEY = "ai-validation:" + (JOB || location.pathname);
+  // The questions this page was built from: answers kept under another value lose their validation.
+  var FP = document.body.getAttribute("data-fp");
+  // The answers written in the file by an earlier round (empty in a first round): the page starts from them.
+  var SEED = document.body.getAttribute("data-seed") || "";
+  var DASH = " — ";
+  // (Pass 84) a card marked « Plusieurs réponses » (`data-multi`): its `choice` holds every letter ticked (`A,C`, as the
+  // database keeps it; its line writes `A, C`); NONE: every box unticked, no answer, never the advice
+  var NONE = "aucune";
+  var CHIP = { letter: "", autre: "", flou: S.chip_flou, "default": "", none: S.chip_none };
+  var FRESH = { 1: S.fresh_1, 2: S.fresh_2, 3: S.fresh_3, 4: S.fresh_4 };
+  // QS: the questions; VS: the items to validate (references/grammar.md § 11); CARDS: both, in page order
+  var QS = [], DS = [], VS = [], CARDS = [], byId = {}, vById = {}, wasMoot = {};
+  // labels: the visible label of each card, question or item (Pass 85, T14 a: `Q1-01`, `V2-01`, written by build on its
+  // card, read by prepare()); « Ce qui reste », a state word and a comment's place name cards by it
+  var labels = {};
+  // nb: questions listed as open until touched (1 = newly unblocked, 2 = its saved choice no longer exists,
+  // 3 = reopened, 4 = new in this round); u: folded questions the owner unfolded; c: the comments on the page's text
+  // by their id (Cnn), cn: the next comment number (never reused on this device)
+  // vf: each item's own fingerprint (Pass 21), stored with its answer: kept under other questions, an item answer counts
+  // only while its item is the same; qf: each question's own fingerprint (Pass 28), the same for a question's answer;
+  // qa: the advised letter each question shows (Pass 32), the letter of words written with no click; df: each own
+  // decision's own fingerprint (Pass 32), the same for an unticking
+  // o: the cards (questions and items) whose fold has been open on this device, by any gesture (Pass 69): kept here
+  // only, never in the copied text nor the database
+  // vp: a state kept by a page whose items have their two buttons (Pass 96): an item's `choice` is his press (load())
+  var state = { fp: FP, seed: SEED, a: {}, d: {}, nb: {}, u: {}, o: {}, c: {}, cn: 1, remark: "", validated: "", vf: {}, qf: {}, qa: {}, df: {}, vp: 1 };
+  var storageOk = true, staleStamp = "", staleWhy = "";
+  // (Pass 63, C3) what the last « Valider » click did with the text, for the stamp it set (`at`): copied, or the clipboard
+  // refused; never stored: a reload shows the stamp's own line
+  var justDone = {};
+  // (Pass 86, O15) the tabs: one per chapter holding cards, « ☑️ Décisions IA » when the page holds an own decision,
+  // « ✅ Validation »; their panels and buttons (set by prepare()), one shown at a time
+  var PANELS = [], TABS = [];
+  // the videos to validate (Pass 17), by their item's id: each with the page's own player; the sounds too (Pass 23), the same
+  // player with no picture
+  var VIDS = {};
+  // the web pages to validate (Pass 18), by their item's id: {id, frame, box, hl (the outline), mode « c » (Commentaires) or « t »
+  // (Test), doc (the frame's document, once loaded)}
+  var SITES = {};
+
+  function $(id) { return document.getElementById(id); }
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+  function flat(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+  function spaced(s) { return s.split(",").join(", "); }  // (Pass 84) `A,C` as a line writes it
+  function num(id) { return parseInt(id.slice(1), 10); }
+  function byNum(list) { return list.slice().sort(function (x, y) { return num(x.id) - num(y.id); }); }
+  function make(tag, id, text, cls) {
+    var el = document.createElement(tag);
+    if (id) el.id = id;
+    if (text) el.textContent = text;
+    if (cls) el.className = cls;
+    if (tag === "button") el.type = "button";
+    return el;
+  }
+
+  // The parser keeps the original project prose. Only its presentation changes here: the build's nodes move under the
+  // title and into the tabs, never rebuilt from strings, always in file order (a comment's block keeps its number).
+  function prepare() {
+    document.body.classList.add("js");
+    var intro = $("intro");
+    each(document.querySelectorAll("section.q, section.v"), function (sec) {
+      var header = sec.querySelector("header"), fold = document.createElement("details"), summary = document.createElement("summary");
+      fold.className = "question-fold";
+      summary.appendChild(header);
+      fold.appendChild(summary);
+      sec.appendChild(fold);
+      each(Array.from(sec.children), function (el) { if (el !== fold) fold.appendChild(el); });
+      // A card decided in an earlier round says its decision in the summary: the build's own words move there
+      // (its « Modifier » button goes: opening the summary opens the card).
+      var old = fold.querySelector(".foldline");
+      if (old) {
+        var decision = old.querySelector("span");
+        decision.className = "decision";
+        decision.id = old.id;
+        old.removeAttribute("id");
+        header.appendChild(decision);
+        old.remove();
+      }
+      var set = fold.querySelector("fieldset"), alternatives = document.createElement("div");
+      if (set) {  // a question (an item has no choice)
+        alternatives.className = "alternatives";
+        each(Array.from(set.querySelectorAll(".opt.alt")), function (el) {
+          el.querySelector(".txt").textContent = el.querySelector("input").value === "autre" ? S.alt_other : S.alt_unclear;
+          alternatives.appendChild(el);
+        });
+        set.appendChild(alternatives);
+      }
+      var label = fold.querySelector(".notelabel"), note = fold.querySelector("textarea"), comment = document.createElement("details"), toggle = document.createElement("summary");
+      comment.className = "comment";
+      // « commentaire » names a comment on a passage only: this fold holds the owner's words on his answer
+      toggle.textContent = S.note;
+      comment.append(toggle, label, note);
+      // (Pass 96, T21) an item: its two buttons above « Commentaires », in one labelled group, and the line saying why
+      // « Ok » is refused while a comment asks a change (paint() sets them)
+      if (sec.matches("section.v")) {
+        var id = sec.getAttribute("data-item"), verdictBox = make("div", id + "-verdict", "", "verdict"), seg = make("div", "", "", "seg");
+        seg.setAttribute("role", "group");
+        seg.setAttribute("aria-label", S.verdict);
+        [["ok", S.ok], ["fix", S.fix]].forEach(function (b) {
+          var btn = make("button", id + "-" + b[0], b[1]);
+          btn.dataset.verdict = b[0];
+          btn.setAttribute("aria-pressed", "false");
+          seg.appendChild(btn);
+        });
+        verdictBox.append(seg, make("p", id + "-hold", S.hold, "hold"));
+        fold.appendChild(verdictBox);
+      }
+      fold.appendChild(comment);
+      // (real-use 2026-12-18) « Carte suivante »: this card closed, the next one to deal with opened (nextCard())
+      fold.appendChild(make("button", "", S.next_card, "nextcard"));
+    });
+    var own = $("own"), ownIntro = own.querySelector(":scope > p");
+    if (ownIntro && ownIntro.nextElementSibling && ownIntro.nextElementSibling.classList.contains("dlist")) ownIntro.remove();
+    // A chapter's first text is its fact, in bold; (Pass 85, T14 a) each card's label is the one build wrote on it.
+    var needsFact = true, afterQuestion = false, done = false;
+    function markFact(el) {
+      el.classList.add("fact");
+      needsFact = false;
+      afterQuestion = false;
+    }
+    var main = document.querySelector("main.wrap");
+    each(Array.from(main.children), function (el) {
+      if (el === own) done = true;
+      if (done) return;
+      if (el.tagName === "H2") { needsFact = true; afterQuestion = false; return; }
+      if (el.matches("section.q, section.v")) {
+        labels[el.dataset.q || el.dataset.item] = el.querySelector(".qn").textContent;
+        afterQuestion = true;
+        return;
+      }
+      if (el.matches("p, blockquote, h3") && (needsFact || afterQuestion)) markFact(el);
+      else if (afterQuestion) needsFact = true;
+    });
+    // (Pass 86, O15, T15 d) Under the title: the objective (the introduction's first chapter; the glossary is never built)
+    // after « 🎯 », drawn by the stylesheet, its heading hidden; then the hint; then every other introduction chapter in one
+    // closed « Contexte ». No introduction: the hint alone.
+    var goal = make("div", "goal"), context = make("details", "ctx"), chapters = 0;
+    context.appendChild(make("summary", "", S.context));
+    each(Array.from(intro.children), function (el) {
+      if (el.tagName === "H2") chapters++;
+      (chapters > 1 ? context : goal).appendChild(el);
+    });
+    // (Pass 62, C4) the one hint: what can be clicked to comment, of the kinds this page holds, in this order
+    var clickable = [[S.an_image, "section.v .pic:not(.vid)"], [S.a_video, "section.v video"], [S.a_page, "section.v iframe"]]
+      .filter(function (k) { return document.querySelector(k[1]); }).map(function (k) { return k[0]; });
+    if (goal.children.length) intro.appendChild(goal);
+    intro.appendChild(make("p", "", clickable.length ? fill("hint_click", { what: (clickable.length > 1 ? clickable.slice(0, -1).join(", ")
+      + S.hint_or : "") + clickable[clickable.length - 1] }) : S.hint_select, "hint"));
+    if (chapters > 1) intro.appendChild(context);
+    // (Pass 86, T15 a) One panel per chapter holding cards, its nodes moved in, in file order; a chapter with no card joins
+    // the panel before it, its heading kept (one before any card joins the next). Its name « <s>. <its heading> », <s> read
+    // from its first card's label (build's card_labels(): the one source); cards before any chapter: « <s>. Questions ».
+    var groups = [], open = null, lead = [], tabs = [];
+    each(Array.from(main.children), function (el) {
+      if (el === own || el.id === "remarks" || el.id === "fin") return;
+      if (el.tagName === "H2" || !open) groups.push(open = { nodes: [], card: null, head: el.tagName === "H2" ? el : null });
+      open.nodes.push(el);
+      if (!open.card && el.matches("section.q, section.v")) open.card = el;
+    });
+    groups.forEach(function (g) {
+      if (g.card) { g.nodes = lead.concat(g.nodes); lead = []; tabs.push(g); }
+      else if (tabs.length) tabs[tabs.length - 1].nodes = tabs[tabs.length - 1].nodes.concat(g.nodes);
+      else lead = lead.concat(g.nodes);
+    });
+    tabs.forEach(function (g, i) {
+      var panel = make("div", "sec-" + (i + 1), "", "panel");
+      g.nodes.forEach(function (el) { panel.appendChild(el); });
+      if (g.head) g.head.classList.add("tabhead");
+      own.before(panel);
+      panel.dataset.name = (labels[g.card.dataset.q || g.card.dataset.item] || "").replace(/^[QV](\d+)-.*$/, "$1") + ". "
+        + (g.head ? g.head.textContent : S.questions);
+    });
+    // the own decisions: their tab only when the page holds one (the fold stays in the page: a viewer with no script shows
+    // it), its fold opened, its summary hidden (the tab names it)
+    var ownPanel = make("div", "sec-own", "", "panel");
+    own.hidden = !own.querySelector("input[data-d]");
+    if (!own.hidden) {
+      own.before(ownPanel);
+      ownPanel.appendChild(own);
+      own.open = true;
+      ownPanel.dataset.name = S.own_tab;
+    }
+    // « ✅ Validation »: « Ce qui reste » (the bar's list, moved), « Mes commentaires », the remarks, the Valider block, the
+    // copied text folded.
+    var finish = make("div", "finish"), box = make("div", "", "", "box"), left = $("rail-list"), fold = make("details", "", "", "textfold");
+    var notes = make("div", "notes", "", "box");
+    left.id = "left";
+    left.hidden = false;
+    box.append(make("h2", "", S.left), left);
+    notes.append(make("h2", "notes-title", fill("notes", { n: 0 })), make("ul", "clist"), make("p", "cempty", S.notes_none, "empty"));
+    fold.append(make("summary", "", S.dump_fold), $("dump"));
+    $("fin").appendChild(fold);
+    finish.append(box, notes, $("remarks"), $("fin"));
+    finish.dataset.name = S.finish;
+    main.after(finish);
+    main.id = "review";
+    // one tab button per panel, in the bar's row; each panel but the last ends on « Suivant : <the next tab's name> »
+    var panels = Array.from(main.querySelectorAll(":scope > .panel")).concat(finish);
+    panels.forEach(function (panel, i) {
+      var tab = make("button", "tab-" + panel.id.replace(/^sec-/, ""), panel.dataset.name, "tab");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", panel.id);
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.dataset.tab = tab.id;
+      $("tabs").appendChild(tab);
+      PANELS.push(panel);
+      TABS.push(tab);
+      if (i + 1 < panels.length) {
+        var next = make("button", "", fill("next", { name: panels[i + 1].dataset.name }), "primary next");
+        next.dataset.to = String(i + 2);
+        panel.appendChild(next);
+      }
+    });
+    // Under the title, only an earlier round's banner: what was written before the first chapter is not shown
+    // (owner, 2026-11-03). The bar goes under the objective, above the tabs' panels.
+    var bar = $("bar"), top = document.querySelector("header.top");
+    intro.parentNode.after(bar);
+    each(Array.from(top.children), function (el) { if (el.tagName !== "H1" && el.id !== "banner") el.remove(); });
+    bar.hidden = false;
+  }
+  prepare();
+
+  // The page describes itself: every question card and every own decision is read from the document.
+  each(document.querySelectorAll("section.q"), function (sec) {
+    var q = { id: sec.getAttribute("data-q"), reco: sec.getAttribute("data-reco") || "",
+              depQ: sec.getAttribute("data-dep-q") || "", depX: sec.getAttribute("data-dep-x") || "", sec: sec,
+              fold: sec.hasAttribute("data-fold"), flag: +(sec.getAttribute("data-flag") || 0), multi: sec.hasAttribute("data-multi"),
+              seed: sec.hasAttribute("data-seed-choice") ? { choice: sec.getAttribute("data-seed-choice"), note: sec.getAttribute("data-seed-note") } : null,
+              fp: sec.getAttribute("data-qfp") || "" };
+    QS.push(q);
+    byId[q.id] = q;
+    state.qf[q.id] = q.fp;
+    state.qa[q.id] = q.reco;
+  });
+  // An item to validate: his press and his words on it are kept as an answer; its verdict follows from his press and its
+  // comments (verdict(), Pass 96), never from his words. Its seed: an earlier round's verdict with its words: `ok` (`bon pour
+  // moi`), or `fix` (an `à corriger` read on this very version: Pass 65 C1), which opens on « Corriger » pressed.
+  each(document.querySelectorAll("section.v"), function (sec) {
+    var v = { id: sec.getAttribute("data-item"), sec: sec, fold: sec.hasAttribute("data-fold"), fp: sec.getAttribute("data-vfp") || "",
+              seed: sec.hasAttribute("data-seed-verdict") ? { choice: sec.getAttribute("data-seed-verdict"), note: sec.getAttribute("data-seed-note") } : null };
+    VS.push(v);
+    vById[v.id] = v;
+    state.vf[v.id] = v.fp;
+  });
+  each(document.querySelectorAll("section.q, section.v"), function (sec) { CARDS.push(byId[sec.getAttribute("data-q")] || vById[sec.getAttribute("data-item")]); });
+  each(document.querySelectorAll("input[data-d]"), function (box) {
+    var d = { id: box.getAttribute("data-d"), box: box, off: box.getAttribute("data-seed-off"), fp: box.closest("li.d").getAttribute("data-dfp") || "" };
+    DS.push(d);
+    state.df[d.id] = d.fp;
+  });
+  // The answers of the file alone (an earlier round): a folded card's decision line says them, and goes while
+  // the card is sans objet or once its own answer (choice and words) is another.
+  var SEEDED = { a: {} };
+  function said(s, q) { var a = s.a[q.id] || {}; return (a.choice || "") + "|" + flat(a.note); }
+  QS.forEach(function (q) { if (q.seed) SEEDED.a[q.id] = { choice: q.seed.choice, note: q.seed.note }; });
+
+  // ---- what a state says: no screen below, until paint ----
+  function ans(s, q) { return s.a[q.id] || {}; }
+  // A question depends on ONE other question, and build refuses a cycle: this recursion ends.
+  // (Pass 84) met when its letter is among the letters of the question it names (a card marked « Plusieurs réponses »)
+  function moot(s, q) { return !!q.depQ && letter(s, byId[q.depQ]).split(",").indexOf(q.depX) < 0; }
+  // moot | letter | autre | flou | default | none. A note written with no click is an answer:
+  // the advised letter when there is one, `autre` when there is none. (Pass 84) Every box unticked (NONE): no answer, never
+  // the advice; with words, `autre`.
+  function kind(s, q) {
+    var a = ans(s, q), note = flat(a.note);
+    if (moot(s, q)) return "moot";
+    if (a.choice === "autre") return "autre";
+    if (a.choice === "pas_clair") return "flou";
+    if (a.choice === NONE) return note ? "autre" : "none";
+    if (a.choice) return "letter";
+    if (q.reco) return note ? "letter" : "default";
+    return note ? "autre" : "none";
+  }
+  function letter(s, q) {
+    var k = kind(s, q);
+    return k === "letter" ? (ans(s, q).choice || q.reco) : k === "default" ? q.reco : "";
+  }
+  function line(s, q) {
+    var k = kind(s, q), note = flat(ans(s, q).note), tail = note ? DASH + note : "";
+    if (k === "moot") return q.id + " : " + S.w_moot + " (" + q.depQ + " ≠ " + q.depX + ")";
+    if (k === "letter") return q.id + " : " + spaced(letter(s, q)) + tail;
+    if (k === "autre") return q.id + " : " + S.w_other + tail;
+    if (k === "flou") return q.id + " : " + S.w_unclear + tail;
+    if (k === "default") return q.id + " : " + S.w_default + " " + spaced(q.reco);
+    return "";
+  }
+  // An item's verdict (references/grammar.md § 11; Pass 96, T21, audit 13 F1): his press on its buttons, « Ok »
+  // (`ok`) or « Corriger » (`fix`), kept as its answer's `choice` (none: « Ok », Pass 62's default made
+  // visible; a seed: the earlier round's verdict), except while a comment on it asks a change (any request but `question`,
+  // Pass 58): then `fix`, whatever he presses. His words in its « Commentaires » never set it. Every item writes its line.
+  function asks(s, id) { return Object.keys(s.c).some(function (k) { return s.c[k].a === id && s.c[k].r !== "question"; }); }
+  function pressOf(s, v) { return ans(s, v).choice === "fix" ? "fix" : "ok"; }
+  function verdict(s, v) { return asks(s, v.id) ? "fix" : pressOf(s, v); }
+  function vline(s, v) {
+    var note = flat(ans(s, v).note);
+    return v.id + " : " + (verdict(s, v) === "ok" ? S.w_ok : S.w_fix) + (note ? DASH + note : "");
+  }
+  // Every item in the order of the copied text: its id, its line ("" when it writes none), what the owner set.
+  // One source for the copied text and for the documents of the artifact's database.
+  function items(s) {
+    var out = [];
+    byNum(QS).forEach(function (q) { var a = ans(s, q); out.push({ id: q.id, line: line(s, q), choice: a.choice || "", note: a.note || "" }); });
+    // an item: after the questions, before the comments; its document keeps the verdict (`choice`), the words and (Pass 96)
+    // his press (`press`: a comment holding « Corriger » over « Ok » leaves it `ok`)
+    byNum(VS).forEach(function (v) { out.push({ id: v.id, line: vline(s, v), choice: verdict(s, v), note: ans(s, v).note || "", press: pressOf(s, v) }); });
+    // a comment's note holds what the page needs to set it again (its mark, its list line)
+    comments(s).forEach(function (it) { out.push({ id: it.id, line: cline(it.id, s.c[it.id]), choice: "", note: JSON.stringify(s.c[it.id]) }); });
+    byNum(DS).forEach(function (d) {
+      var v = s.d[d.id] || {};
+      out.push({ id: d.id, line: v.off ? d.id + " : " + S.w_off + (flat(v.note) ? DASH + flat(v.note) : "") : "",
+                 choice: v.off ? "décoché" : "", note: v.note || "" });
+    });
+    out.push({ id: "remarque", line: flat(s.remark) ? S.w_remark + " : " + flat(s.remark) : "", choice: "", note: s.remark || "" });
+    out.push({ id: "valide", line: s.validated ? S.w_stamp + " " + s.validated : "", choice: "", note: s.validated || "" });
+    return out;
+  }
+  // The copied text: one line per item, in id order, then the version of the page it answers (Pass 53, audit 2026-11-11
+  // f F2): `page-id`, the page's fp, its seed (`-` in a first round), (Pass 80) its job, each item's own fingerprint. `read`
+  // refuses a text of another job, or of another version that would change its file; the documents carry fp, seed and job.
+  function dump(s) {
+    var id = "page-id fp=" + FP + " seed=" + (SEED || "-") + (JOB ? " job=" + JOB : "") + byNum(VS).map(function (v) { return " " + v.id + "=" + v.fp; }).join("");
+    return items(s).map(function (it) { return it.line; }).filter(Boolean).concat([id]).join("\n");
+  }
+  function fresh(s, q) { return FRESH[s.nb[q.id]] || ""; }
+  // A decided question of an earlier round shows one line until the owner unfolds it; it is never an open item.
+  function folded(s, q) { return q.fold && !s.u[q.id] && kind(s, q) !== "moot"; }
+  // A card still to deal with (a bordeaux tab: Pass 86; « Ce qui reste »): a question with no
+  // answer at all, its advice « aucun » and nothing chosen (owner, 2026-11-03). A pre-selected advice is an answer:
+  // « Ce qui reste » still lists it as kept untouched.
+  // An item never is: one of its two buttons is always pressed, « Ok » by default (Pass 62, 96).
+  function todo(s, q) { return !vById[q.id] && kind(s, q) === "none" && !folded(s, q); }
+  // (Pass 69, owner O3) A card not opened yet: never opened on this device, neither folded by an earlier round (read then)
+  // nor sans objet (nothing to read). Its title is bordeaux, « Ce qui reste » lists it: nothing is approved unseen.
+  function unseen(s, q) { return !q.fold && !s.o[q.id] && !moot(s, q); }
+  // (real-use 2026-12-18) A card to deal with: with no answer, « pas clair », or not opened yet; never an earlier round's
+  // folded decision nor « sans objet ». nextCard(): the next one of the tab after the card `fromId` (from its start when
+  // none), then from the tab's start; the tab shown when `fromId` is empty. -> the card or null.
+  function toDeal(s, q) { return !moot(s, q) && !folded(s, q) && (todo(s, q) || unseen(s, q) || !vById[q.id] && kind(s, q) === "flou"); }
+  function nextCard(fromId) {
+    var from = fromId ? byId[fromId] || vById[fromId] : null, panel = from ? from.sec.closest('[role="tabpanel"]') : PANELS.filter(function (p) { return !p.hidden; })[0];
+    var at = from ? CARDS.indexOf(from) : -1, mine = CARDS.filter(function (q) { return q !== from && panel && panel.contains(q.sec) && toDeal(state, q); });
+    return mine.filter(function (q) { return CARDS.indexOf(q) > at; })[0] || mine[0] || null;
+  }
+  function foldOf(q) { return q.sec.querySelector(".question-fold"); }
+  // What « Ce qui reste » shows, named as the owner sees it:
+  // questions by their card label (the stored id only for a card that has none), own decisions by their Dnn. An
+  // advice decided in an earlier round (a folded card) is that round's decision, never listed as left untouched in this one.
+  function remaining(s) {
+    var none = [], flou = [], kept = [], on = [], off = [];
+    QS.forEach(function (q) {
+      var k = kind(s, q), it = { id: q.id, name: labels[q.id] || q.id, el: q.sec };
+      if (k === "none") none.push(it);
+      if (k === "flou") flou.push(it);
+      if (k === "default" && !q.fold) kept.push(it);
+    });
+    byNum(DS).forEach(function (d) { (s.d[d.id] && s.d[d.id].off ? off : on).push({ id: d.id, name: d.id, el: $("d-" + d.id) }); });
+    // (Pass 69) the cards not opened yet, questions and items, in page order
+    var closed = CARDS.filter(function (q) { return unseen(s, q); }).map(function (q) { return { id: q.id, name: labels[q.id] || q.id, el: q.sec }; });
+    var rows = [[S.left_none, none], [S.left_flou, flou], [S.left_kept, kept], [S.left_on, on], [S.left_off, off], [S.left_closed, closed]];
+    return rows;
+  }
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function stamp(d) {
+    return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes());
+  }
+
+  // ---- comments on the page's text (references/grammar.md § 10 owns the line) ----
+  // A comment: a (its anchor: Qnn, Vnn, Dnn or texte), r (the request), x (the passage as the page shows it, on one line),
+  // n (the new text of réécrire), w (the owner's words), b / o / l (its block's number, where the passage starts in the
+  // block's own text and how long it is there: the mark is set again from them).
+  // The five words stay grammar § 10's (a comment kept by a page built before Pass 55 loads as it was); the window writes
+  // three of them (Pass 55, owner 5B; one tick since 2026-12-13): ticked -> question, unticked -> réécrire or changer (save()); an opened
+  // ajouter / supprimer keeps its word (Pass 58).
+  var REQ = ["changer", "ajouter", "supprimer", "question", "réécrire"], WORDED = ["changer", "ajouter", "question"];
+  // the passage, the new text: one line, and the page writes « and » as "; compared in NFC, as `read` reads them
+  function clean(s) { return flat(s).replace(/[«»]/g, "\"").normalize("NFC"); }
+  function cut(s, n) { var a = Array.from(s); return a.length > n ? a.slice(0, n - 1).join("") + "…" : s; }
+  function excerpt(x) { return cut(clean(x), 120); }
+  function comments(s) { return byNum(Object.keys(s.c).map(function (id) { return { id: id }; })); }
+  // A comment on an image (Pass 16): z, its place in whole % of the image, [x0, y0, x1, y1] (a point when x0 = x1 and
+  // y0 = y1, else a frame), instead of x / b / o / l: its line names the place, never words. On a video (Pass 17) also t,
+  // its second (whole seconds, the floor of the time the video was paused at): the place opens on « à m:ss ».
+  function clock(t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + two(t % 60); }
+  function place(z, t) {
+    var at = t === undefined ? "" : S.w_at + " " + clock(t) + ", ";
+    return z[0] === z[2] && z[1] === z[3] ? "(" + at + "x " + z[0] + " %, y " + z[1] + " %)" : "(" + at + "x " + z[0] + "–" + z[2] + " %, y " + z[1] + "–" + z[3] + " %)";
+  }
+  function zoneOk(z) {
+    return Array.isArray(z) && z.length === 4 && z.every(function (n) { return typeof n === "number" && n === Math.round(n) && n >= 0 && n <= 100; })
+      && (z[0] === z[2] && z[1] === z[3] || z[0] < z[2] && z[1] < z[3]);
+  }
+  function isPic(a) { return /^V\d+$/.test(a) && !!$(a + "-layer"); }
+  function isVideo(a) { return isPic(a) && !!$(a + "-video"); }
+  // A comment on a sound (Pass 23): t, its second, alone: no z (no picture), no passage, no p.
+  function isSound(a) { return /^V\d+$/.test(a) && !!$(a + "-audio"); }
+  // a second on a video's or a sound's comment, none on an image's
+  function secondOk(c) { return isVideo(c.a) || isSound(c.a) ? typeof c.t === "number" && c.t === Math.floor(c.t) && c.t >= 0 : !("t" in c); }
+  // A comment on a web page (Pass 18): x, the element's text (as a passage), and p, where the element stands: its place among
+  // its parent's element children, from the page's body down; no b / o / l, no z.
+  function isSite(a) { return /^V\d+$/.test(a) && !!$(a + "-frame"); }
+  function pathOk(p) { return Array.isArray(p) && p.length > 0 && p.length < 256 && p.every(function (n) { return typeof n === "number" && n === Math.floor(n) && n >= 0; }); }
+  // where on the image, the video or the web page, as « Mes commentaires » and the window say it
+  function spotOf(c) {
+    if (c.p) return fill("spot_page", { x: cut(clean(c.x), 70) });
+    if (!c.z) return fill("spot_sound", { t: clock(c.t) });
+    return (c.t === undefined ? S.spot_image : S.spot_video) + (c.z[0] === c.z[2] ? S.spot_point : S.spot_zone) + (c.t === undefined ? "" : fill("spot_at", { t: clock(c.t) })) + place(c.z);
+  }
+  // (English page) a request word, a stored anchor as the page's language writes them (`réécrire` -> `rewrite`, `texte` -> `text`)
+  function reqWord(r) { return S.w_req[REQ.indexOf(r)] || r; }
+  function anchorWord(a) { return a === "texte" ? S.w_text : a; }
+  function cline(id, c) {
+    var out = id + " : " + anchorWord(c.a) + (c.z ? " " + place(c.z, c.t) + " " : isSound(c.a) ? " (" + S.w_at + " " + clock(c.t) + ") " : " « " + excerpt(c.x) + " » ") + reqWord(c.r);
+    if (c.r === "réécrire") out += " → « " + clean(c.n) + " »";
+    return out + (flat(c.w) ? DASH + flat(c.w) : "");
+  }
+  // what is asked, as the window names it (Pass 55): « modification » (changer; réécrire and its new text) or « question »;
+  // a kept ajouter / supprimer keeps its word; then the owner's words
+  function asked(c) { return (c.r === "changer" || c.r === "réécrire" ? S.ask_change : reqWord(c.r)) + (c.r === "réécrire" ? fill("ask_new", { n: cut(clean(c.n), 50) }) : "") + (flat(c.w) ? S.colon + cut(flat(c.w), 80) : ""); }
+  // where a comment stands, as the owner names it: the card's label (Pass 85: `Q1-01`, as `D01`), the decision's Dnn, or
+  // « texte »
+  function where(a) { return labels[a] || anchorWord(a); }
+  function anchorOk(a) { return a === "texte" || /^Q\d+$/.test(a) && !!byId[a] || /^V\d+$/.test(a) && !!vById[a] || /^D\d+$/.test(a) && !!$("d-" + a); }
+  // What grammar § 10 refuses in a comment, said as « Enregistrer » says it; "" when its line is one `read` accepts.
+  function refusal(c) {
+    if (WORDED.indexOf(c.r) >= 0 && !flat(c.w)) return fill("r_words", { what: c.p ? S.r_page : isSound(c.a) ? S.r_sound : !c.z ? S.r_passage : c.t === undefined ? S.r_image : S.r_video });
+    if (c.z && c.r === "réécrire") return c.t === undefined ? S.r_image_rewrite : S.r_video_rewrite;
+    if (isSound(c.a) && c.r === "réécrire") return S.r_sound_rewrite;
+    if (c.r === "réécrire" && !clean(c.n)) return S.r_new_empty;
+    if (c.r === "réécrire" && (clean(c.n) === clean(c.x) || clean(c.n) === excerpt(c.x))) return S.r_new_same;
+    return "";
+  }
+  // A comment kept here or in the database, its shape checked (never a line `read` refuses); the next number goes above it.
+  // On an image a place and no passage (on a video, a place and its second); on a sound its second alone (Pass 23); on a web
+  // page an element's text and its path; elsewhere a passage and no place.
+  function adopt(s, id, c) {
+    if (!/^C\d+$/.test(id) || !c || typeof c !== "object" || REQ.indexOf(c.r) < 0 || !anchorOk(c.a) || refusal(c)) return false;
+    if (isSound(c.a) ? "z" in c || "p" in c || !secondOk(c) || flat(c.x)
+      : "z" in c ? !zoneOk(c.z) || !isPic(c.a) || !secondOk(c) : typeof c.x !== "string" || !clean(c.x) || isPic(c.a) || "t" in c) return false;
+    if ("p" in c ? !isSite(c.a) || !pathOk(c.p) || "z" in c : isSite(c.a)) return false;
+    s.c[id] = c;
+    s.cn = Math.max(s.cn, num(id) + 1);
+    return true;
+  }
+
+  // ---- keeping the state on this device ----
+  // A page rebuilt with answers written in its file starts from them, unless the answers kept here were
+  // kept on this very page (same questions, same answers in the file). Never a mix of the two.
+  // What seed(), load() and the database's attach() / from() keep alike (Pass 21, audit T3-2):
+  // 1. one source at a time: the file's answers (seed), or this device's state (load), then, on Claude, the documents of
+  //    this very page (same fp, same seed; attach), an item at a time, never over a gesture made meanwhile (mark);
+  // 2. a validation stamp and the comments describe one page: taken only from a state or documents of the same fp and seed;
+  // 3. under other questions, a question's answer only while the question is the same (its own fingerprint: qf here, Pass
+  //    28), its choice checked by gone(), words written with no click with the letter shown then (qa, Pass 32); an own
+  //    decision's unticking only while its text is the same (df, Pass 32); an item's verdict only while the item is the
+  //    same (its own fingerprint: vf here); in the documents all by the page fp; for the seed, the `Empreinte` line `read`
+  //    wrote, which build checks.
+  function seed() {
+    QS.forEach(function (q) {
+      if (q.seed) state.a[q.id] = { choice: q.seed.choice, note: q.seed.note };
+      if (q.flag) state.nb[q.id] = q.flag;
+    });
+    VS.forEach(function (v) { if (v.seed) state.a[v.id] = { choice: v.seed.choice, note: v.seed.note }; });
+    DS.forEach(function (d) { if (d.off !== null) state.d[d.id] = { off: true, note: d.off }; });
+  }
+  function load() {
+    var kept = null;
+    try { kept = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { /* nothing readable */ }
+    if (SEED && (!kept || kept.fp !== FP || kept.seed !== SEED)) return seed();
+    try {
+      var raw = kept || {};
+      ["a", "d", "nb", "u", "o"].forEach(function (k) { if (raw[k] && typeof raw[k] === "object") state[k] = raw[k]; });
+      // (Pass 96) kept by a page built before the buttons (no `vp`): an item's words then asked its change, unless they were
+      // the words an earlier round approved it with; its kept answer becomes the press that page showed (never an approval)
+      if (!raw.vp) VS.forEach(function (v) {
+        var a = state.a[v.id], words = a && flat(a.note);
+        if (a) state.a[v.id] = { choice: words && !(v.seed && v.seed.choice === "ok" && words === flat(v.seed.note)) ? "fix" : "ok", note: a.note || "" };
+      });
+      // comments only for this very page (same questions, same answers in the file), as the database keeps them:
+      // under other questions their anchors may be gone
+      if (raw.fp === FP && (raw.seed || "") === SEED && raw.c && typeof raw.c === "object") {
+        state.cn = Math.max(1, parseInt(raw.cn, 10) || 1);
+        Object.keys(raw.c).forEach(function (id) { adopt(state, id, raw.c[id]); });
+      }
+      state.remark = String(raw.remark || "");
+      state.validated = String(raw.validated || "");
+      state.vl = raw.vl && typeof raw.vl === "object" ? listed(raw.vl) : null;  // what that stamp approved (Pass 52; null: no list)
+      if (raw.fp !== FP) {
+        // kept under other questions: the stamp does not describe this page, and it is said
+        staleStamp = state.validated;
+        staleWhy = "Questions";
+        state.validated = "";
+        state.nb = {};
+        // an item whose own fingerprint moved (its file or its title changed), or kept before items had one: its kept
+        // verdict and words go, the item is asked again (Pass 21, audit A-001)
+        // (Pass 69) and it was never opened in this version: not opened again
+        VS.forEach(function (v) { if (!raw.vf || typeof raw.vf !== "object" || raw.vf[v.id] !== v.fp) { delete state.a[v.id]; delete state.o[v.id]; } });
+        // a question whose own fingerprint moved (its title or a choice changed, or its id now names another question), or
+        // kept before questions had one: its kept answer and words go, the question is asked again (Pass 28, audit A-001)
+        QS.forEach(function (q) { if (!raw.qf || typeof raw.qf !== "object" || raw.qf[q.id] !== q.fp) { delete state.a[q.id]; delete state.o[q.id]; } });
+        // words written with no click meant the advised letter the page showed then (kind()): they keep that letter, kept
+        // as qa, while it is still a choice of the question (no advice then: `autre`), else they go, the question asked
+        // again; kept before the page kept qa: they go (Pass 32, audit 2026-11-08 c A-001)
+        QS.forEach(function (q) {
+          var a = state.a[q.id], was = raw.qa && typeof raw.qa === "object" ? raw.qa[q.id] : undefined;
+          if (!a || a.choice || !flat(a.note)) return;
+          var keep = typeof was === "string" ? still(q, was || "autre") : "";
+          if (keep) state.a[q.id] = { choice: keep, note: a.note };
+          else delete state.a[q.id];
+        });
+        // an own decision whose own fingerprint moved (its text changed), or kept before decisions had one: its unticking
+        // and words go, it is ticked again (Pass 32, audit 2026-11-08 c A-001)
+        DS.forEach(function (d) { if (!raw.df || typeof raw.df !== "object" || raw.df[d.id] !== d.fp) delete state.d[d.id]; });
+      }
+    } catch (e) { /* nothing readable: the page starts empty, and store() says whether saving works */ }
+    gone();
+  }
+  // (Pass 84) A kept choice as its card still offers it, "" when it offers none of it: one value of its buttons; on a card
+  // marked « Plusieurs réponses » the letters still there (each once, in alphabetical order, as the line writes them),
+  // `autre`, `pas_clair` or NONE.
+  function still(q, choice) {
+    var have = [];
+    each(q.sec.querySelectorAll('input[name="' + q.id + '"]'), function (r) { have.push(r.value); });
+    if (!q.multi || choice === "autre" || choice === "pas_clair") return have.indexOf(choice) >= 0 ? choice : "";
+    if (choice === NONE) return NONE;
+    return choice.split(",").filter(function (x, i, all) {
+      return have.indexOf(x) >= 0 && x !== "autre" && x !== "pas_clair" && all.indexOf(x) === i;
+    }).sort().join(",");
+  }
+  // A kept choice that is no longer a choice of its question is not an answer. The owner's words
+  // stay (as « autre »), and the question is listed as open until he touches it. (Pass 84) On a card marked « Plusieurs
+  // réponses », a letter no longer there goes alone.
+  function gone() {
+    QS.forEach(function (q) {
+      var a = state.a[q.id] || {}, keep = a.choice ? still(q, a.choice) : "";
+      if (a.choice && !keep) {
+        state.a[q.id] = { choice: flat(a.note) ? "autre" : "", note: a.note || "" };
+        state.nb[q.id] = 2;
+      } else if (keep !== (a.choice || "")) state.a[q.id] = { choice: keep, note: a.note || "" };
+    });
+  }
+  function store() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch (e) { storageOk = false; }
+  }
+
+  // ---- the artifact's database (on Claude only): one document per item, beside this device ----
+  // dbState: off = no `window.claude` (a local file, Codex) or no database here: this device alone, as before;
+  // wait = asked, no answer yet; on = saving there; fail = the documents could not be read.
+  // touched / mark: an answer changed, and which items, before the documents arrived (they never undo a gesture).
+  // (Pass 70) chan: the channel a script embedding this page gives it before this script runs (a window inside the
+  // conversation: `window.aivChannel = { host, send }`, `send` a function of the text returning a Promise), read once here.
+  // With it no database: « Valider » and « Annuler la validation » hand the copied text to `send` in place of the clipboard
+  // (hand()). chanText: the last text handed; chanSaid: its answer (at: the stamp it carried, r: wait, ok or context).
+  // Without it every line and gesture is as before.
+  var chan = window.aivChannel && typeof window.aivChannel.send === "function" ? window.aivChannel : null;
+  var onClaude = !!chan && /claude/i.test(String(chan.host || "")), chanText = "", chanSaid = {};
+  var db = null, dbState = !chan && window.claude && window.claude.use ? "wait" : "off", touched = false, mark = {};
+  // (real-use 2026-12-18) the database or the chat silent LATE_MS after it was asked: said in red (dbSlow; chanSaid.r
+  // "late"), the page then a local one; an answer clears the timer, a late one is taken in as any other
+  var LATE_MS = 10000;
+  var dbSlow = false, dbLate = null, sendLate = null;
+  var known = {}, want = {}, busy = {}, failed = {};  // per document: the body the store holds, the next body, a write running, a refused write
+  // (Pass 52, audit 2026-11-11 f F1) a validation's document also names what it approved: `lines`, the lines kept with
+  // the stamp when it was set (`vl`: shown() at « Valider », or the stored document's own list), never lines computed
+  // later, so `read --db` takes the stamp only beside those answers. Keys in one order (listed()), as attach() rebuilds
+  // them: the two compare as one string.
+  function bodies(s) {
+    var out = {};
+    items(s).forEach(function (it) {
+      out[it.id.toLowerCase()] = { q: it.id, choice: it.choice, note: it.note, line: it.line, fp: FP, seed: SEED, job: JOB };
+      if (it.press) out[it.id.toLowerCase()].press = it.press;  // (Pass 96) an item's: his press
+    });
+    if (s.validated) out.valide.lines = listed(s.vl || {});
+    return out;
+  }
+  // every document's non-empty line but the stamp's, by id: what a validation set now would approve
+  function shown(s) {
+    var lines = {};
+    items(s).forEach(function (it) { if (it.id !== "valide" && it.line) lines[it.id] = it.line; });
+    return listed(lines);
+  }
+  function listed(o) {
+    var out = {};
+    Object.keys(o).sort().forEach(function (k) { out[k] = String(o[k]); });
+    return out;
+  }
+  // A validation is stored only over answers the store holds: while the database failed, or another document
+  // is refused or still being written, the `valide` document waits (its own refusal holds nothing).
+  function held() {
+    return dbState === "fail" || Object.keys(failed).concat(Object.keys(busy).filter(function (id) { return busy[id]; }))
+      .some(function (id) { return id !== "valide"; });
+  }
+  // A stamp taken back goes out first and alone: while no validation is set here and the store may still show one
+  // (its `valide` document holds a line, or a `valide` write runs), every other document waits in `want`, so an
+  // export never pairs a stamp with an answer changed after it. A refused `valide` write lets them go (its known case).
+  function stampFirst() {
+    if (state.validated || failed.valide) return false;
+    if (busy.valide) return true;
+    try { return !!JSON.parse(known.valide || "{}").line; } catch (e) { return false; }
+  }
+  // Every document whose body moved is written (a moot question's line moves with another answer); `valide` is
+  // last in the list, and a stamp waits while held(); its removal goes before the others (stampFirst()). A comment
+  // removed: its document is deleted (`want` null), in the same chain.
+  // One write at a time per document: a change made during a write is written when it ends, the latest body only.
+  function sync() {
+    if (!db) return;
+    var all = bodies(state), gone = {}, wait = stampFirst();
+    Object.keys(all).forEach(function (id) {
+      if (id === "valide" && state.validated && held()) return;
+      if (busy[id]) { want[id] = all[id]; return; }
+      if (known[id] === JSON.stringify(all[id])) { delete want[id]; return; }
+      want[id] = all[id];
+      if (!wait || id === "valide") write(id);
+    });
+    Object.keys(known).concat(Object.keys(failed)).forEach(function (id) { if (/^c\d+$/.test(id) && !all[id]) gone[id] = 1; });
+    Object.keys(gone).forEach(function (id) {
+      want[id] = null;
+      if (!busy[id] && !wait) write(id);
+    });
+  }
+  function write(id) {
+    var body = want[id], text = body ? JSON.stringify(body) : "", doc = { updatedAt: new Date().toISOString() }, ok = false;
+    var ref = db.doc("answers/" + id);
+    delete want[id];
+    busy[id] = true;
+    if (body) Object.keys(body).forEach(function (k) { doc[k] = body[k]; });
+    (body ? ref.set(doc) : ref.delete()).then(function () {
+      if (body) known[id] = text;
+      else delete known[id];
+      delete failed[id];
+      ok = true;
+    }, function () { failed[id] = 1; })
+      .then(function () {
+        var next = want[id], again = id in want;
+        busy[id] = false;
+        delete want[id];
+        if (again && (next ? JSON.stringify(next) !== known[id] : known[id] !== undefined || failed[id])) { want[id] = next; write(id); }
+        // the last other write accepted: a validation that waited goes out now
+        if (ok && id !== "valide" && !held()) sync();
+        // a stamp's removal ended: accepted, the documents that waited go out; refused, they go as they are
+        // (never sync(): it would write the refused `valide` again at once); the old stamp then sits beside answers
+        // its `lines` do not name, and `read --db` reads that export as a draft (Pass 52)
+        if (id === "valide" && !busy.valide && !state.validated) {
+          if (ok) sync();
+          else Object.keys(want).forEach(function (k) { if (k !== "valide" && !busy[k]) write(k); });
+        }
+        status();
+      });
+  }
+  // The documents arrive after the first paint. Kept for this very page (same fp, same seed), they replace the
+  // state item by item, except the items the owner already changed meanwhile: his gesture wins, and a validation
+  // they held is dropped as after any change. With none, the state is written out once. A comment document of this
+  // very page is taken in (written on another device). A document of another page whose id is no item here is
+  // deleted; one whose id is an item here is written over.
+  function attach(ns) {
+    return ns.collection("answers").get().then(function (snap) {
+      var mine = {}, all = bodies(state);
+      db = ns;
+      snap.docs.forEach(function (d) {
+        var v = d.data() || {};
+        if (v.fp === FP && v.seed === SEED && (v.job || "") === JOB && (all[d.id] || /^c\d+$/.test(d.id))) mine[d.id] = v;
+        else if (!all[d.id]) db.doc("answers/" + d.id).delete().then(null, function () { failed[d.id] = 1; status(); });
+      });
+      if (Object.keys(mine).length) from(mine);
+      // (Pass 52, audit 2026-11-11 f F1) a stamp stands only beside the answers it approved: its kept lines not those the
+      // page now shows (the store's answers taken in over a « Valider » clicked before they arrived or kept on this
+      // device; an answer written beside a stored stamp after its refused removal or by another device; a page built
+      // before Pass 52, no list: said so, not « Réponses modifiées », Pass 53) and it is dropped as after any change, its
+      // removal going out first (stampFirst())
+      if (state.validated && JSON.stringify(listed(state.vl || {})) !== JSON.stringify(shown(state))) {
+        staleStamp = state.validated; staleWhy = state.vl ? "Réponses" : "Page"; state.validated = "";
+        store();
+      }
+      Object.keys(mine).forEach(function (id) {
+        var v = mine[id], body = { q: v.q, choice: v.choice, note: v.note, line: v.line, fp: v.fp, seed: v.seed, job: JOB };
+        if (typeof v.press === "string") body.press = v.press;  // an item's press (Pass 96)
+        if (v.lines && typeof v.lines === "object") body.lines = listed(v.lines);  // a validation's list (Pass 52)
+        known[id] = JSON.stringify(body);
+      });
+      dbState = "on";
+      sync();
+      paint();
+    });
+  }
+  function from(docs) {
+    Object.keys(docs).forEach(function (id) {
+      var v = docs[id], q = byId[v.q], choice = String(v.choice || ""), note = String(v.note || "");
+      if (mark[v.q]) return;
+      if (q) {
+        state.a[q.id] = { choice: choice, note: note };
+        if (choice || flat(note)) delete state.nb[q.id];
+      }
+      // (Pass 96) an item: his press (`press`); a document written before Pass 96 has none: its `choice`, the verdict that
+      // page showed, reads as his press
+      else if (vById[v.q]) state.a[v.q] = { choice: (typeof v.press === "string" ? v.press : choice) === "fix" ? "fix" : "ok", note: note };
+      else if (v.q === "remarque") state.remark = note;
+      else if (/^C\d+$/.test(v.q)) { try { adopt(state, v.q, JSON.parse(note)); } catch (e) { /* not a note this page wrote */ } }
+      else if (v.q !== "valide") state.d[v.q] = { off: !!choice, note: note };
+      else if (touched && note) { staleStamp = note; staleWhy = "Réponses"; state.validated = ""; }
+      else {
+        state.validated = note;
+        state.vl = v.lines && typeof v.lines === "object" ? listed(v.lines) : null;  // what that stamp approved (Pass 52; null: no list)
+        if (note) staleStamp = "";
+      }
+    });
+    gone();
+    QS.forEach(function (q) { wasMoot[q.id] = moot(state, q); });
+    store();
+  }
+  // An online save was refused: the database failed, or a document was not written.
+  function refused() { return dbState === "fail" || Object.keys(failed).length > 0; }
+  // The database saves (or connects), nothing refused: « fait » in the chat suffices. « Valider » copies the text on every
+  // page all the same, a backup there (owner 2026-11-30, over Pass 63 C1)
+  function online() { return dbState !== "off" && !refused() && !(dbState === "wait" && dbSlow); }
+  // Which saving is active: never red while the database saves, even when this device refuses to keep anything.
+  // Shown in the Valider block, and in the bar when it is red (that copy has the live role: announced once).
+  function status() {
+    var red = refused() || dbState === "wait" && dbSlow, text;
+    if (dbState === "wait") text = dbSlow ? S.st_slow : S.st_connect;
+    else if (red) text = dbState === "fail" ? (storageOk ? S.st_fail_kept : S.st_fail_lost) : storageOk ? S.st_refused_kept : S.st_refused_lost;
+    else if (dbState === "on") text = S.st_on;
+    else text = storageOk ? S.st_local : S.st_none;
+    // (Pass 70; owner 2026-12-15, audit 14 F5) in a window: no saving line, the one line over « Valider » says it all
+    if (chan) text = "";
+    ["mode", "fin-mode"].forEach(function (id) {
+      $(id).textContent = text;
+      $(id).className = text && (red || (dbState === "off" && !storageOk)) ? "err" : "";
+    });
+    // (owner 2026-11-30, over Pass 63 C4) the text fold always there; while the database saves, the line over « Valider »
+    // says « fait » suffices, the copy a backup, and no saving line (the bar's stays); decided here, as dbState and the writes move
+    var on = online();
+    $("fin-how").textContent = chan ? S.how_window : on ? S.how_online : S.how_local;
+    $("fin-mode").hidden = on || !!chan;
+    stampShown();
+    fit();
+  }
+  // A question that stops being moot while the page is open is listed as open until it is touched.
+  function track() {
+    QS.forEach(function (q) {
+      var a = ans(state, q), m = moot(state, q);
+      if (m) delete state.nb[q.id];
+      else if (wasMoot[q.id] && !a.choice && !flat(a.note)) state.nb[q.id] = 1;
+      wasMoot[q.id] = m;
+    });
+  }
+  // Every change of an answer: the stamp of an earlier validation no longer describes the answers. (Pass 65 C3) as
+  // « Valider » copied, the stamp dropped copies the text again, now with no VALIDÉ line (as the undo does), quietly: the
+  // red « validez à nouveau » line is all he sees, the clipboard refused or not; every caller is his gesture.
+  function changed() {
+    var was = state.validated;
+    if (state.validated) { staleStamp = state.validated; staleWhy = "Réponses"; state.validated = ""; }
+    touched = true;
+    track();
+    store();
+    sync();
+    paint();
+    if (was) copy(true);
+  }
+
+  // ---- the screen ----
+  // A jump lands below the bar, whatever its height (a red line, a phone's rows of tabs). (Pass 97, T22 c) The bar stays at
+  // the top while it takes at most a third of the window's height (in a window, the screen's: tall()); taller, it scrolls
+  // away with the page (.loose) and a jump lands at the screen's top. Its own height is measured, never the page's: its
+  // position changes nothing in its box. Run at load (show()), on a resize, on a status change and when its height changes.
+  function fit() {
+    var bar = $("bar"), h = bar.offsetHeight, away = h * 3 > tall();
+    bar.classList.toggle("loose", away);
+    document.documentElement.style.setProperty("--bar", (away ? 0 : h) + "px");
+  }
+  // (Pass 86) Tab n (from 1) shown alone, its button selected (Pass 97: every tab on screen, the row never scrolls); a video
+  // out of sight never plays on; the page brought to the panels' top (the bar at the screen's top) when a tab or « Suivant »
+  // is pressed (`turn`), or when it stood below that top; a web page's frame laid out again (its height, its pins: one in a
+  // hidden panel waits).
+  // (real-use 2026-12-18) a tab shown with none of its cards open: its first card to deal with opens (`quiet`: a jump to
+  // a card opens that one alone)
+  function show(n, turn, quiet) {
+    var top = $("intro").parentNode.getBoundingClientRect().bottom + scrollY;
+    $("cbtn").hidden = true;
+    tipHide();
+    Object.keys(VIDS).forEach(function (id) { VIDS[id].pause(); });
+    PANELS.forEach(function (panel, i) { panel.hidden = i + 1 !== n; });
+    TABS.forEach(function (t, i) { t.setAttribute("aria-selected", i + 1 === n ? "true" : "false"); });
+    fit();
+    if (turn || scrollY > top) scrollTo(scrollX, top);
+    if (!quiet && !CARDS.some(function (q) { return PANELS[n - 1].contains(q.sec) && foldOf(q).open; })) {
+      var first = nextCard("");
+      if (first) { byScript[first.id] = 1; foldOf(first).open = true; }
+    }
+    Object.keys(SITES).forEach(refresh);
+    lookOpen();
+  }
+  // (real-use 2026-12-18) after an answer on card `id`: the next card to deal with of its tab opens, the page held still
+  // (the answered card where it was on screen), the focus left where it is
+  function openNext(id) {
+    var card = byId[id] || vById[id], next = card && nextCard(id);
+    if (!next || foldOf(next).open) return;
+    var y = card.sec.getBoundingClientRect().top;
+    byScript[next.id] = 1;
+    foldOf(next).open = true;
+    scrollBy(0, card.sec.getBoundingClientRect().top - y);
+  }
+  // (real-use 2026-12-18) « Carte suivante » on card `id`: it closes, the next card to deal with opens, its title under
+  // the bar; none left in the tab: what the tab's « Suivant » does. No answer changes.
+  function onward(id) {
+    var card = byId[id] || vById[id], next = nextCard(id), panel = card.sec.closest('[role="tabpanel"]'), more = panel.querySelector(":scope > .next");
+    foldOf(card).open = false;
+    if (!next) {
+      if (more) show(+more.getAttribute("data-to"), true);
+      return;
+    }
+    byScript[next.id] = 1;
+    foldOf(next).open = true;
+    next.sec.scrollIntoView({ block: "start" });  // its scroll-margin keeps it under the bar
+  }
+  // (real-use 2026-12-18, review F1) a card the page opens by itself (show(), openNext(), onward(), a reload) counts as
+  // opened only once its title is on screen below the bar, or once he clicks or types in it; until then it stays bordeaux
+  var byScript = {};
+  function inView(q) {
+    var r = foldOf(q).querySelector(":scope > summary").getBoundingClientRect(), bar = $("bar");
+    return r.height > 0 && r.bottom > (bar.classList.contains("loose") ? 0 : bar.getBoundingClientRect().bottom) && r.top < innerHeight;
+  }
+  function opened(q) {
+    delete byScript[q.id];
+    if (state.o[q.id]) return;
+    state.o[q.id] = 1;
+    store();
+    q.sec.toggleAttribute("data-unseen", unseen(state, q));
+    paintLeft();
+  }
+  function lookOpen() {
+    CARDS.forEach(function (q) { if (byScript[q.id] && foldOf(q).open && inView(q)) opened(q); });
+  }
+  // « Ce qui reste »; (Pass 86, O3) the same readings colour the name of each tab holding a card still to deal with or not
+  // opened (todo(), unseen()); (Pass 97, T22) no progress bar.
+  function paintLeft() {
+    var list = $("left");
+    list.textContent = "";
+    remaining(state).forEach(function (row) {
+      var li = document.createElement("li");
+      li.appendChild(document.createTextNode(row[0] + S.colon + row[1].length + (row[1].length ? " (" : "")));
+      row[1].forEach(function (it, i) {
+        var a = make("a", "", it.name);
+        if (i) li.appendChild(document.createTextNode(", "));
+        a.setAttribute("href", "#" + it.el.id);
+        a.setAttribute("data-id", it.id);
+        li.appendChild(a);
+      });
+      if (row[1].length) li.appendChild(document.createTextNode(")"));
+      list.appendChild(li);
+    });
+    TABS.forEach(function (tab, i) {
+      tab.toggleAttribute("data-left", CARDS.some(function (q) { return PANELS[i].contains(q.sec) && (todo(state, q) || unseen(state, q)); }));
+    });
+  }
+  function paint() {
+    QS.forEach(function (q) {
+      var k = kind(state, q), a = ans(state, q), note = $(q.id + "-note"), f = folded(state, q);
+      q.sec.toggleAttribute("data-folded", f);
+      q.sec.toggleAttribute("data-unseen", unseen(state, q));
+      var shown = k === "moot" ? (a.choice || "") : k === "autre" ? "autre" : k === "flou" ? "pas_clair" : letter(state, q);
+      var on = q.multi ? shown.split(",") : [shown];  // (Pass 84) every letter ticked
+      each(q.sec.querySelectorAll('input[name="' + q.id + '"]'), function (r) { r.checked = on.indexOf(r.value) >= 0; });
+      $(q.id + "-set").disabled = k === "moot";
+      note.disabled = k === "moot";
+      note.placeholder = k === "flou" ? S.ph_unclear : "";
+      if (document.activeElement !== note) note.value = a.note || "";
+      q.sec.className = "q is-" + k + (state.nb[q.id] ? " is-fresh" : "");
+      $(q.id + "-state").textContent = k === "moot" ? fill("chip_moot", { q: labels[q.depQ] || q.depQ, x: q.depX })
+        : (k !== "none" && fresh(state, q)) || CHIP[k];
+      if ($(q.id + "-fold")) $(q.id + "-fold").hidden = k === "moot" || said(state, q) !== said(SEEDED, q);
+      if (q.depQ) $(q.id + "-moot").hidden = k !== "moot";
+      var comment = q.sec.querySelector(".comment");
+      if (a.note || k === "autre" || k === "flou") comment.open = true;
+      comment.querySelector("summary").textContent = k === "flou" ? S.note_unclear : S.note;
+    });
+    VS.forEach(function (v) {
+      var x = verdict(state, v), a = ans(state, v), note = $(v.id + "-note"), comment = v.sec.querySelector(".comment");
+      v.sec.toggleAttribute("data-folded", folded(state, v));
+      v.sec.toggleAttribute("data-unseen", unseen(state, v));
+      v.sec.className = "v is-" + x;
+      // (Pass 62, C3) its state word « à corriger » in red when so, none otherwise (as an answered question)
+      $(v.id + "-state").textContent = x === "fix" ? S.state_fix : "";
+      // (Pass 96, T21) its verdict pressed; while a comment asks a change, « Ok » refused and the line saying why
+      $(v.id + "-ok").setAttribute("aria-pressed", x === "ok" ? "true" : "false");
+      $(v.id + "-fix").setAttribute("aria-pressed", x === "fix" ? "true" : "false");
+      if (asks(state, v.id)) $(v.id + "-ok").setAttribute("aria-disabled", "true");
+      else $(v.id + "-ok").removeAttribute("aria-disabled");
+      $(v.id + "-hold").hidden = !asks(state, v.id);
+      if (document.activeElement !== note) note.value = a.note || "";
+      // a later round's « Votre avis : bon pour moi » goes once it is not that verdict with those words any more
+      if ($(v.id + "-fold")) $(v.id + "-fold").hidden = x !== "ok" || flat(a.note) !== flat(v.seed.note);
+      if (a.note) comment.open = true;
+      comment.querySelector("summary").textContent = S.note;
+    });
+    DS.forEach(function (d) {
+      var v = state.d[d.id] || {}, note = $(d.id + "-note");
+      d.box.checked = !v.off;
+      $(d.id + "-box").hidden = !v.off;
+      $("d-" + d.id).className = "d" + (v.off ? " is-off" : "");
+      if (document.activeElement !== note) note.value = v.note || "";
+    });
+    if (DS.some(function (d) { return state.d[d.id] && state.d[d.id].off; })) $("own").open = true;
+    if (document.activeElement !== $("remark")) $("remark").value = state.remark;
+    $("dump").value = dump(state);
+    $("dump").rows = $("dump").value.split("\n").length + 1;
+    status();
+    stampShown();
+    paintLeft();
+    marks();
+    pins();
+    paintNotes();
+  }
+
+  // ---- the marks: one per comment whose passage is still where it was, its number after it ----
+  // A block is one piece of the writer's text: a paragraph, a list item, a quotation, a table cell, a code block, a
+  // sub-heading, a context row's words, a choice's text, its effect, its reason, an own decision's text. The page's own
+  // words (titles in a summary, row titles, tags, state words, the earlier answer, the hint, an item's buttons and their line)
+  // are none: a summary or a row title holds no block, the others are named here. A glossary word's `span.tip` is part of its block (Pass 85): its
+  // definition is an attribute, never text.
+  // An item's text is blocks too; its « À vérifier » row is the writer's note to the owner, not the text he validates.
+  var BLOCK = "p, li:not(.d), dd, td, th, pre, blockquote, h3.sub, .opt:not(.alt) .txt, .fx, .why";
+  var PAGEWORDS = ".prev, .mootline, .hint, #own > p, .eff, .reco, sup, .v dl, .pichint, .pic, .player, .sitebar, .stage, .verdict, .chgline";
+  function blockOf(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentElement), b;
+    if (!el || el.closest(PAGEWORDS)) return null;
+    b = el.closest(BLOCK);
+    return b && b.closest("#intro, #review") ? b : null;
+  }
+  function blocks() { return Array.prototype.filter.call(document.querySelectorAll(BLOCK), function (b) { return blockOf(b) === b; }); }
+  // a block's own words in order: its text nodes and its line breaks (one character each), never a nested block's
+  function own(block) {
+    var out = [], walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (var n = walk.nextNode(); n; n = walk.nextNode()) {
+      if ((n.nodeType === 3 || n.tagName === "BR") && blockOf(n) === block) out.push(n);
+    }
+    return out;
+  }
+  function size(n) { return n.nodeType === 3 ? n.length : 1; }
+  // the passage of a comment, found again from its block's number and its place there; null when the text there
+  // is no longer the passage, or a mark already holds part of it
+  function rangeOf(c) {
+    var block = blocks()[c.b], r = document.createRange(), at = 0, text = "", set = false;
+    if (!block) return null;
+    own(block).forEach(function (n) {
+      var s = Math.max(c.o - at, 0), e = Math.min(c.o + c.l - at, size(n));
+      if (e > s) {
+        text += n.nodeType === 3 ? n.data.slice(s, e) : " ";
+        if (n.nodeType === 3) { if (!set) r.setStart(n, s); r.setEnd(n, e); set = true; }
+      }
+      at += size(n);
+    });
+    return set && flat(text) === c.x && !touches(block, r) ? r : null;
+  }
+  function touches(block, r) { return Array.prototype.some.call(block.querySelectorAll("mark.cm"), function (m) { return r.intersectsNode(m); }); }
+  function markOf(id) { return document.querySelector('mark.cm[data-c="' + id + '"]'); }
+  function marks() {
+    each(document.querySelectorAll("mark.cm"), function (m) {
+      if (state.c[m.dataset.c]) return;
+      var parent = m.parentNode;
+      m.querySelector("sup").remove();
+      while (m.firstChild) parent.insertBefore(m.firstChild, m);
+      m.remove();
+      parent.normalize();
+    });
+    comments(state).forEach(function (it) {
+      var r = !state.c[it.id].z && !markOf(it.id) && rangeOf(state.c[it.id]), m = make("mark", "", "", "cm");
+      if (!r) return;
+      m.dataset.c = it.id;
+      m.tabIndex = -1;
+      m.appendChild(r.extractContents());
+      r.insertNode(m);
+      m.appendChild(make("sup", "", String(num(it.id))));
+    });
+  }
+  // ---- the pins: one per comment on an image, its number at the point or at the frame's top left corner, its frame
+  // drawn; placed in % of the image, so they follow its width ----
+  function sized(el, x0, y0, x1, y1) { el.style.left = x0 + "%"; el.style.top = y0 + "%"; el.style.width = (x1 - x0) + "%"; el.style.height = (y1 - y0) + "%"; }
+  function pinOf(id) { return document.querySelector('.pic .pin[data-c="' + id + '"], .site .pin[data-c="' + id + '"]'); }
+  function trackPinOf(id) { return document.querySelector('.track .pin[data-c="' + id + '"]'); }
+  // On a video also a numbered pin on its track at t / duration, once the duration is known; the pin and the frame on
+  // the picture show only while the video stands at their second (showTime()). On a sound (Pass 23), the pin on its track
+  // alone. On a web page, a pin at its element's corner (place()).
+  function pins() {
+    each(document.querySelectorAll(".pic [data-c], .track [data-c], .site [data-c]"), function (n) { if (!state.c[n.dataset.c]) n.remove(); });
+    comments(state).forEach(function (it) {
+      var c = state.c[it.id], layer = c.z && $(c.a + "-layer"), v = (c.z || isSound(c.a)) && VIDS[c.a], pin, frame, mark;
+      if (!layer && !v) return;
+      if (layer && !pinOf(it.id)) {
+        if (c.z[0] !== c.z[2]) {
+          frame = make("div", "", "", "zone");
+          frame.dataset.c = it.id;
+          sized(frame, c.z[0], c.z[1], c.z[2], c.z[3]);
+          layer.appendChild(frame);
+        }
+        pin = make("button", "", String(num(it.id)), "pin");
+        pin.dataset.c = it.id;
+        pin.title = fill("comment_n", { n: num(it.id) });
+        pin.style.left = c.z[0] + "%";
+        pin.style.top = c.z[1] + "%";
+        layer.appendChild(pin);
+      }
+      if (v && !trackPinOf(it.id) && v.duration > 0 && isFinite(v.duration)) {
+        mark = make("button", "", String(num(it.id)), "pin");
+        mark.dataset.c = it.id;
+        mark.title = fill("comment_at", { n: num(it.id), t: clock(c.t) });
+        mark.style.left = Math.min(100, c.t / v.duration * 100) + "%";
+        $(c.a + "-track").appendChild(mark);
+      }
+    });
+    Object.keys(VIDS).forEach(showTime);
+    Object.keys(SITES).forEach(function (id) { placePins(SITES[id]); });
+  }
+  // ---- a video's player (Pass 17): « Lecture » / « Pause », the time, the track; never the browser's own controls ----
+  function now(v) { return Math.floor(v.currentTime || 0); }
+  function lengthOf(v) { return v.duration > 0 && isFinite(v.duration) ? v.duration : 0; }
+  // the bar says the whole second the video stands at (the second a comment would take), and the pins follow it
+  // (real-use 2026-12-18) a paused video's time with its tenth: the whole second now() reads (the one a comment takes), then
+  // the tenth within it, « 0:05,3 » (an English page: « 0:05.3 »)
+  function clockT(t) { var s = Math.floor(t || 0); return clock(s) + S.decimal + Math.min(9, Math.floor(((t || 0) - s) * 10 + 1e-6)); }
+  function showTime(id) {
+    var v = VIDS[id], d = lengthOf(v), p = d ? Math.min(1, v.currentTime / d) * 100 : 0, track = $(id + "-track");
+    $(id + "-time").textContent = (v.paused && v.tagName === "VIDEO" ? clockT(v.currentTime) : clock(v.currentTime)) + " / " + clock(d);
+    $(id + "-fill").style.width = p + "%";
+    $(id + "-head").style.left = p + "%";
+    $(id + "-play").textContent = v.paused ? S.play : S.pause;
+    if (track.getAttribute("role") === "slider") {
+      track.setAttribute("aria-valuemax", Math.round(d * 10) / 10);
+      track.setAttribute("aria-valuenow", Math.round(v.currentTime * 10) / 10);
+      track.setAttribute("aria-valuetext", $(id + "-time").textContent);
+    }
+    if ($(id + "-layer")) each($(id + "-layer").querySelectorAll("[data-c]"), function (n) { var c = state.c[n.dataset.c]; n.hidden = !c || c.t !== now(v); });
+  }
+  // paused, then moved to that time: what the window, the bar and the pins show from now on
+  function seekTo(id, t) {
+    var v = VIDS[id];
+    v.pause();
+    v.currentTime = t;
+    showTime(id);
+  }
+  // (real-use 2026-12-18) a step of `d` seconds (« −1 s », « +0,1 s », an arrow key): paused first, then moved to the
+  // tenth, never before 0:00 nor past the video's end
+  function stepBy(id, d) {
+    var v = VIDS[id], len = lengthOf(v), t;
+    v.pause();
+    t = Math.max(0, Math.round((v.currentTime + d) * 10) / 10);
+    seekTo(id, len ? Math.min(len, t) : t);
+  }
+  // « Mes commentaires (n) » in « ✅ Validation »: number, request, words, where; « voir », « modifier » (Pass 56), « supprimer »
+  function paintNotes() {
+    var list = $("clist"), all = comments(state);
+    list.textContent = "";
+    $("notes-title").textContent = fill("notes", { n: all.length });
+    $("cempty").hidden = all.length > 0;
+    all.forEach(function (it) {
+      var c = state.c[it.id], li = make("li"), acts = make("div", "", "", "acts"), see = make("button", "", S.see), fix = make("button", "", S.edit), drop = make("button", "", S.drop);
+      var what = asked(c);
+      li.dataset.c = it.id;
+      see.dataset.see = it.id;
+      fix.dataset.edit = it.id;
+      drop.dataset.drop = it.id;
+      // nowhere to go: a passage of the text no longer found (« modifier » stays: its window opens by this line)
+      see.hidden = !markOf(it.id) && c.a === "texte";
+      acts.append(see, fix, drop);
+      li.append(make("span", "", String(num(it.id)), "cnum"), make("span", "", what, "what"),
+        make("span", "", where(c.a) + " · " + (c.z || c.p || isSound(c.a) ? spotOf(c) : fill("quoted", { x: cut(clean(c.x), 70) })), "where"), acts);
+      list.appendChild(li);
+    });
+  }
+
+  // ---- the owner's gestures ----
+  function setAnswer(id, patch) {
+    var a = state.a[id] || { choice: "", note: "" };
+    state.a[id] = { choice: patch.choice !== undefined ? patch.choice : a.choice, note: patch.note !== undefined ? patch.note : a.note };
+    delete state.nb[id];
+    mark[id] = 1;
+    changed();
+  }
+  // (Pass 84) A box of a card marked « Plusieurs réponses » clicked (a click, or Space on it): a letter joins the letters
+  // ticked, or leaves them, and unticks « Autre réponse » and « Pas clair »; one of these two ticked is the only answer (the
+  // letters unticked), unticked leaves no box. Every box unticked: NONE.
+  function tickBox(q, value) {
+    var k = kind(state, q), on = k === "letter" || k === "default" ? letter(state, q).split(",") : [];
+    if (value === "autre" || value === "pas_clair") return setAnswer(q.id, { choice: k === (value === "autre" ? "autre" : "flou") ? NONE : value });
+    on = on.indexOf(value) >= 0 ? on.filter(function (x) { return x !== value; }) : on.concat(value);
+    setAnswer(q.id, { choice: on.length ? on.sort().join(",") : NONE });
+  }
+  // To a card, an own decision or a comment's mark: its tab shown first (Pass 86), its fold and every fold around it
+  // opened (« Contexte » included), the focus on it.
+  function go(el) {
+    var card = el.closest("section.q, section.v"), panel = el.closest('[role="tabpanel"]');
+    if (panel && panel.hidden) show(PANELS.indexOf(panel) + 1, false, !!card);
+    if (card) card.querySelector(".question-fold").open = true;
+    if (el.id === "own" || el.closest("#own")) $("own").open = true;
+    for (var p = el.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+    el.scrollIntoView();
+    el.focus({ preventScroll: true });
+  }
+  // The line under « Valider » (C3: the click's own result while its stamp stands), and « Annuler la validation »
+  // shown while a stamp stands (Pass 63, C2). The copy's words follow the saving now: online, « fait » suffices (owner 2026-11-30)
+  // (Pass 70) with a channel, its answer for this very stamp (none, or the stamp gone: the lines as before)
+  function stampShown() {
+    var when = state.validated ? fill("validated_on", { when: state.validated.replace(" ", S.when_at) }) : "", ok = justDone.ok;
+    var r = chan && chanSaid.at === state.validated ? chanSaid.r : "";
+    var said = r === "ok" ? (onClaude ? S.said_claude : S.said_sent)
+      : r === "context" ? S.said_context
+      : justDone.at !== state.validated ? "." : online() ? (ok ? S.said_online_copied : S.said_online_select)
+      : ok ? S.said_copied : S.said_select;
+    // staleWhy (`Questions`, `Réponses` or `Page`) is never shown as it is: it picks the line
+    var ago = staleStamp.replace(" ", S.when_at);
+    $("validated").textContent = r === "wait" ? S.sending
+      : r === "late" ? S.late : when ? when + said
+      : staleStamp && staleWhy === "Page" ? fill("stale_page", { when: ago })
+      : staleStamp && staleWhy === "Questions" ? fill("stale_questions", { when: ago })
+      : staleStamp ? fill("stale_answers", { when: ago })
+      : "";
+    $("validated").className = !state.validated && staleStamp || when && r === "context" || r === "late" ? "err" : "";
+    $("validated").hidden = !$("validated").textContent;
+    $("unvalidate").hidden = !state.validated;
+  }
+  // (Pass 63, C1) the copied text as the page now writes it (VALIDÉ in it after « Valider », none after its undo) handed to
+  // the clipboard; refused, the text shown selected for Ctrl+C. `quiet` (changed(), Pass 65 C3): nothing said or shown
+  function copy(quiet) {
+    var d = $("dump"), at = state.validated;
+    Promise.resolve().then(function () { return navigator.clipboard.writeText(d.value); }).then(
+      function () { if (quiet) return; justDone = { at: at, ok: true }; stampShown(); },
+      function () {
+        if (quiet) return;
+        justDone = { at: at, ok: false };
+        stampShown();
+        d.closest("details").open = true;
+        d.focus();
+        d.select();
+      });
+  }
+  // (owner 2026-12-15, audit 14 F5) the copy button beside « Valider »: the text as it stands (`VALIDÉ` or not) handed to the
+  // clipboard; refused (a host's window), the browser's own copy command on a hidden copy of it; « Réponses copiées » for two
+  // seconds; both refused, the text shown selected for Ctrl+C, said in red until the next press
+  var copiedTimer = 0;
+  function copiedSay(text, red) {
+    var n = $("copied");
+    clearTimeout(copiedTimer);
+    n.textContent = text;
+    n.className = red ? "err" : "";
+    if (!red) copiedTimer = setTimeout(function () { n.textContent = ""; }, 2000);
+  }
+  function commandCopy(text) {
+    var ta = document.createElement("textarea"), back = document.activeElement, ok = false;
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position: fixed; top: 0; left: -9999px; opacity: 0;";
+    document.body.appendChild(ta);
+    ta.select();
+    try { ok = document.execCommand("copy") === true; } catch (e) { ok = false; }
+    ta.remove();
+    if (back && back.focus) back.focus({ preventScroll: true });
+    return ok;
+  }
+  function copyNow() {
+    var d = $("dump"), text = d.value;
+    Promise.resolve().then(function () { return navigator.clipboard.writeText(text); })
+      .then(null, function () { if (!commandCopy(text)) throw new Error("copy refused"); })
+      .then(function () { copiedSay(S.copied, false); }, function () {
+        copiedSay(S.copy_failed, true);
+        d.closest("details").open = true;
+        d.focus();
+        d.select();
+      });
+  }
+  // (Pass 70) the copied text as the page now writes it handed to the channel, in place of the clipboard: never the same text
+  // twice in a row; the answer of an older text says nothing. `send` resolved: its line (`"context"`: the red one); rejected:
+  // the clipboard, as on a local file (copy(): its lines; refused, the text shown selected)
+  // (review F8) chanN: the number of the latest send; only its answer is shown (an earlier one's, late, never clears it)
+  var chanN = 0;
+  function hand() {
+    var text = $("dump").value, at = state.validated, n;
+    if (text === chanText && chanSaid.r !== "late") return;  // (real-use) unanswered past the delay: sent again
+    chanText = text;
+    chanSaid = { at: at, r: "wait" };
+    n = ++chanN;
+    stampShown();
+    clearTimeout(sendLate);
+    sendLate = setTimeout(function () {
+      if (chanN === n && chanSaid.r === "wait") { chanSaid = { at: at, r: "late" }; stampShown(); }
+    }, LATE_MS);
+    Promise.resolve().then(function () { return chan.send(text); }).then(function (v) {
+      if (chanN !== n) return;
+      clearTimeout(sendLate);
+      chanSaid = { at: at, r: v === "context" ? "context" : "ok" };
+      stampShown();
+    }, function () {
+      if (chanN !== n) return;
+      clearTimeout(sendLate);
+      chanText = "";
+      chanSaid = {};
+      copy();
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target, tab = t.closest('[role="tab"]'), jump = t.closest("#left a");
+    // `click`, not `change`: a click on the choice that is already pre-selected is an answer too
+    if (t.type === "radio") { setAnswer(t.name, { choice: t.value }); openNext(t.name); }
+    if (t.type === "checkbox" && byId[t.name] && byId[t.name].multi) tickBox(byId[t.name], t.value);
+    // (Pass 86) a tab, or « Suivant : … » at a tab's end (its next tab's number)
+    if (tab) show(TABS.indexOf(tab) + 1, true);
+    if (t.hasAttribute("data-to")) show(+t.getAttribute("data-to"), true);
+    // (Pass 63, C1) one click validates; the text is then copied (owner 2026-11-30: on every page): after the paint that
+    // writes VALIDÉ into it, in the click's own task (the clipboard needs the click)
+    if (t.closest("#copyit")) copyNow();
+    if (t.id === "validate") {
+      justDone = {};
+      state.validated = stamp(new Date());
+      state.vl = shown(state);  // the lines this validation approves, kept with it (Pass 52)
+      staleStamp = "";
+      touched = true;
+      mark.valide = 1;
+      store();
+      sync();
+      paint();
+      if (chan) hand(); else copy();
+    }
+    // (Pass 63, C2) the stamp taken back as a changed answer takes it, with no red line; on Claude the `valide` document
+    // is written empty, before the others (stampFirst()); as « Valider » copied, the text is copied again, now with no
+    // VALIDÉ line, so no paste after the undo reads as validated (owner, MANUAL-1)
+    if (t.id === "unvalidate") {
+      state.validated = "";
+      staleStamp = "";
+      touched = true;
+      mark.valide = 1;
+      store();
+      sync();
+      paint();
+      $("validate").focus();
+      if (chan) hand(); else copy();
+    }
+    // (Pass 96, T21) an item's button (a click, Enter or Space): his press, an answer as any other; « Ok »
+    // refused while a comment on it asks a change
+    var vb = t.closest(".verdict button"), vid = vb && vb.closest("section.v").getAttribute("data-item");
+    if (vb && !(vb.getAttribute("data-verdict") === "ok" && asks(state, vid))) { setAnswer(vid, { choice: vb.getAttribute("data-verdict") }); openNext(vid); }
+    var on = t.closest(".nextcard"), onSec = on && on.closest("section.q, section.v");
+    if (onSec) onward(onSec.getAttribute("data-q") || onSec.getAttribute("data-item"));
+    // « Reprendre cette réponse »: the earlier answer becomes this round's (build wrote what it sets)
+    if (t.hasAttribute("data-reuse")) setAnswer(t.getAttribute("data-reuse"), { choice: t.getAttribute("data-choice"), note: t.getAttribute("data-note") });
+    if (jump) {
+      e.preventDefault();
+      go($(jump.getAttribute("href").slice(1)));
+    }
+  });
+  // Space on a choice that is already selected sends no click: by keyboard it is an answer all the same.
+  document.addEventListener("keydown", function (e) {
+    if (e.key === " " && e.target.type === "radio") { setAnswer(e.target.name, { choice: e.target.value }); openNext(e.target.name); }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target, id = t.getAttribute("data-d");
+    if (id) {
+      state.d[id] = { off: !t.checked, note: (state.d[id] || {}).note || "" };
+      mark[id] = 1;
+      changed();
+    }
+  });
+  document.addEventListener("input", function (e) {
+    var t = e.target, id = t.id.replace(/-note$/, "");
+    if (t.tagName !== "TEXTAREA" || t.readOnly || t.closest("#cwin")) return;
+    if (t.id === "remark") { state.remark = t.value; mark.remarque = 1; changed(); }
+    else if (byId[id]) setAnswer(id, { note: t.value });
+    // words on an item: kept beside his press, never its verdict (Pass 96), never left out of the copied text
+    else if (vById[id]) setAnswer(id, { note: t.value });
+    else { state.d[id] = { off: true, note: t.value }; mark[id] = 1; changed(); }
+  });
+  addEventListener("resize", fit);
+  addEventListener("resize", lookOpen);
+  addEventListener("scroll", lookOpen, { passive: true });
+  // (Pass 97) the bar's own height changing (its row wrapping anew, a red line): the sticky rule read again
+  if (window.ResizeObserver) new ResizeObserver(function () { fit(); }).observe($("bar"));
+  addEventListener("resize", function () { Object.keys(SITES).forEach(refresh); });
+
+  // ---- a comment on selected words: « Commenter ce passage », the window, « Enregistrer » ----
+  // A drag that selects words inside a choice, a decision or a card's title would end on a click that answers,
+  // unticks or folds: that click is dropped (the press moved, and words are selected). A click with no drag stays one.
+  var press = null, pick = null, cur = null, saved = "";
+  document.addEventListener("mousedown", function (e) { press = { x: e.clientX, y: e.clientY }; }, true);
+  document.addEventListener("click", function (e) {
+    var p = press, sel = getSelection();
+    press = null;
+    if (!p || !e.detail || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) <= 3) return;
+    if (sel && !sel.isCollapsed && flat(sel.toString())) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  // The words selected, when they are a passage the owner may comment: inside one block, nothing else selected (no
+  // other block, no page words, no mark), at least 3 characters. -> {r, x, a, b, o, l} or null.
+  function picked() {
+    var sel = getSelection(), r = sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+    var block = r && blockOf(r.startContainer), mine, root, walk, stray = false, words = "", at = 0, o = -1, l = 0;
+    if (!block || touches(block, r)) return null;
+    mine = own(block);
+    root = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+    walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (var n = walk.nextNode(); n; n = walk.nextNode()) {
+      var p = part(r, n);
+      if (p && mine.indexOf(n) < 0 && n.data.slice(p[0], p[1]).trim()) stray = true;
+    }
+    mine.forEach(function (n) {
+      var p = n.nodeType === 3 ? part(r, n) : r.intersectsNode(n) ? [0, 1] : null;
+      if (p) {
+        if (o < 0) o = at + p[0];
+        l = at + p[1] - o;
+        words += n.nodeType === 3 ? n.data.slice(p[0], p[1]) : " ";
+      }
+      at += size(n);
+    });
+    if (stray || Array.from(flat(words)).length < 3) return null;
+    return { r: r.cloneRange(), x: flat(words), a: anchorOf(block), b: blocks().indexOf(block), o: o, l: l, home: block.closest("section.q, section.v, li.d") };
+  }
+  // the characters of a text node inside a range, [start, end], or null
+  function part(r, n) {
+    if (!r.intersectsNode(n)) return null;
+    var s = n === r.startContainer ? r.startOffset : 0, e = n === r.endContainer ? r.endOffset : n.length;
+    return e > s ? [s, e] : null;
+  }
+  function anchorOf(block) {
+    var q = block.closest("section.q, section.v"), d = block.closest("li.d");
+    return q ? q.getAttribute("data-q") || q.getAttribute("data-item") : d ? d.id.slice(2) : "texte";
+  }
+  // « Commenter ce passage » under the selected words, while the window is closed
+  function offer() {
+    var btn = $("cbtn"), rect;
+    if ($("cwin").open) return;
+    pick = picked();
+    btn.hidden = !pick;
+    if (!pick) return;
+    tipHide();  // (Pass 85) a word's box never covers the button
+    rect = pick.r.getBoundingClientRect();
+    btn.style.left = Math.max(scrollX + 16, Math.min(rect.left + scrollX, scrollX + document.documentElement.clientWidth - btn.offsetWidth - 16)) + "px";
+    btn.style.top = rect.bottom + scrollY + 8 + "px";
+  }
+  document.addEventListener("selectionchange", function () { clearTimeout(offer.t); offer.t = setTimeout(offer, 150); });
+  // pressing the button keeps the selection
+  $("cbtn").addEventListener("mousedown", function (e) { e.preventDefault(); });
+  // The window's kind (Pass 55; owner 2026-12-13: one tick in place of two buttons): « C'est une question » ticked ->
+  // "question", unticked -> "modification"
+  function winKind() { return $("cw-q").checked ? "question" : "modification"; }
+  function chip(k) {
+    $("cw-q").checked = k === "question";
+    // « Nouveau texte » while unticked, on a passage or a web page's element: none on a place or a second
+    $("cw-new-box").hidden = k !== "modification" || !cur || !!cur.z || !!cur.s;
+    $("cw-why").hidden = true;
+  }
+  $("cw-q").addEventListener("change", function () { chip(winKind()); });
+  // The window, by the passage (or the place on an image) and on screen: below it, else above it, else where it fits.
+  // Two kinds (Pass 55): a change (unticked), a question (« C'est une question » ticked). On a web page, by the element clicked.
+  // (Pass 56) A saved comment (p.id, edit()) opens filled: its number, its kind (`question` -> ticked, any other ->
+  // unticked), its new text after `réécrire` (else its passage), its words; « Supprimer » shown for it only. What the
+  // window holds as it opens is kept (p.was): « Enregistrer » on the same three writes nothing.
+  function openWin(p) {
+    var w = $("cwin"), rect = p.box || p.r.getBoundingClientRect(), vw = document.documentElement.clientWidth, left, top, c = p.id && state.c[p.id];
+    cur = p;
+    saved = "";
+    $("cbtn").hidden = true;
+    tipHide();
+    $("cw-title").textContent = fill("comment_n", { n: c ? num(p.id) : state.cn });
+    $("cw-where").textContent = where(p.a) + " · " + (p.z || p.p || p.s ? spotOf(p) : fill("quoted", { x: cut(clean(p.x), 70) }));
+    chip(c && c.r === "question" ? "question" : "modification");
+    $("cw-new").value = c && c.r === "réécrire" ? c.n : p.x;
+    $("cw-words").value = c ? c.w || "" : "";
+    $("cw-drop").hidden = !c;
+    p.was = c ? [c.r === "question" ? "question" : "modification", $("cw-new").value, $("cw-words").value, c.r] : null;
+    w.showModal();
+    left = Math.max(16, Math.min(rect.left, vw - w.offsetWidth - 16));
+    top = rect.bottom + 8;
+    if (top + w.offsetHeight > innerHeight - 16) top = rect.top - w.offsetHeight - 8 >= 16 ? rect.top - w.offsetHeight - 8 : Math.max(16, innerHeight - w.offsetHeight - 16);
+    w.style.left = left + "px";
+    w.style.top = top + "px";
+    $("cw-words").focus();
+  }
+  // « Enregistrer »: nothing saved, and why said in red, for a comment with nothing asked, or a line grammar § 10 refuses
+  // (Pass 56) a saved comment is rewritten under its own id (its document too), `state.cn` untouched, its passage, place,
+  // second or element as stored; unchanged (kind, new text and words as the window opened them), nothing is written
+  function save() {
+    var p = cur, k = winKind(), id = p.id || "C" + two(state.cn);
+    if (p.was && k === p.was[0] && $("cw-new").value === p.was[1] && $("cw-words").value === p.was[2]) { $("cwin").close(); return; }
+    // an element too deep: never saved, as load() and adopt() would not take it back (chose() opens no window on it: Pass 48)
+    if (p.p && !pathOk(p.p)) { $("cwin").close(); return; }
+    // (Pass 55) the kind -> grammar § 10's word: ticked -> question; unticked -> réécrire when the new text
+    // differs from the passage as refusal() compares them (spaces and line breaks aside; emptied = unchanged), else changer
+    var text = !p.z && !p.s, n = text ? $("cw-new").value : "", w = $("cw-words").value;
+    var same = !text || !clean(n) || clean(n) === clean(p.x) || clean(n) === excerpt(p.x);
+    // (Pass 58, seventh audit F4) a comment opened as `ajouter` or `supprimer` (kept by a page built before Pass 55), its
+    // new text unchanged: its word kept, whatever its words (an `ajouter` emptied of words refused as a `changer` is)
+    var kept = p.was && (p.was[3] === "ajouter" || p.was[3] === "supprimer") ? p.was[3] : "changer";
+    var r = k === "question" ? "question" : same ? kept : "réécrire", why = "";
+    if (r === "question" && !flat(w)) why = S.r_question;
+    if ((r === "changer" || r === "ajouter") && !flat(w)) why = text ? S.r_change_text : S.r_change;
+    var c = p.z ? { a: p.a, r: r, x: "", n: "", w: w, z: p.z }
+      : p.s ? { a: p.a, r: r, x: "", n: "", w: w, t: p.t }  // a sound's (Pass 23): its second alone
+      : p.p ? { a: p.a, r: r, x: p.x, n: r === "réécrire" ? n : "", w: w, p: p.p }  // a web page's element
+      : { a: p.a, r: r, x: p.x, n: r === "réécrire" ? n : "", w: w, b: p.b, o: p.o, l: p.l };
+    if (p.z && p.t !== undefined) c.t = p.t;  // a video's: its second
+    why = why || refusal(c);
+    if (why) {
+      $("cw-why").textContent = why;
+      $("cw-why").hidden = false;
+      return;
+    }
+    state.c[id] = c;
+    if (!p.id) state.cn++;
+    mark[id] = 1;
+    // a comment asking a change on an item holds it « à corriger » (verdict())
+    if (vById[c.a]) mark[c.a] = 1;
+    saved = id;
+    changed();
+    $("cwin").close();
+  }
+  // Closed by « Enregistrer », « Annuler » or Escape: the focus back on the page (the new mark or pin, else the card or
+  // the decision), the selection gone, the frame drawn by the drag removed (a saved one is drawn again by pins()).
+  // (Pass 56) A saved comment's window: back on its mark or pin (« modifier » in « ✅ Validation »: that button, painted again); after
+  // « Supprimer », on its card or decision.
+  $("cwin").addEventListener("close", function () {
+    var home = cur && cur.list ? $("clist").querySelector('[data-edit="' + cur.id + '"]')
+      : saved ? markOf(saved) || pinOf(saved) || trackPinOf(saved) : cur && cur.home;  // a sound's: its pin on the track
+    if (home && !home.isConnected) home = cur.card;
+    if (cur && cur.tmp) cur.tmp.remove();
+    Object.keys(SITES).forEach(function (id) { SITES[id].hl.hidden = true; });  // a web page's outline goes with the window
+    if (home) home.focus({ preventScroll: true });
+    else if (document.activeElement && $("cwin").contains(document.activeElement)) document.activeElement.blur();
+    getSelection().removeAllRanges();
+    cur = null;
+  });
+  // « voir »: the mark or the pin (a video at its second first, paused), else the card or the decision it stands on
+  // On a web page: « Commentaires » first, the card open and the frame laid out, then its pin while its element is shown.
+  function see(id) {
+    var c = state.c[id], s = c.p && SITES[c.a], pin;
+    if ((c.z || isSound(c.a)) && VIDS[c.a]) seekTo(c.a, c.t);  // a video's or a sound's (Pass 23) second first, paused
+    if (s) {
+      setMode(s, "c");
+      go($("v-" + c.a));
+      refresh(c.a);
+      if (s.bridge) { s.see = id; return; }  // over the bridge: once its pin is placed (Pass 41)
+      pin = pinOf(id);
+      if (pin && !pin.hidden) go(pin);
+      return;
+    }
+    var to = markOf(id) || pinOf(id) || $("q-" + c.a) || $("v-" + c.a) || $("d-" + c.a);
+    if (to) go(to);
+  }
+  // « supprimer »: the mark, the line and the document go
+  function drop(id) {
+    var c = state.c[id];
+    if (vById[c.a]) mark[c.a] = 1;  // the item's verdict may follow its comments
+    delete state.c[id];
+    mark[id] = 1;
+    changed();
+  }
+  // (Pass 56) a click on a comment's mark (its passage or its number) or its pin, or « modifier » in « ✅ Validation »: its window, filled,
+  // by what was clicked (« modifier »: by its line)
+  function edit(id, at, list) {
+    if (!state.c[id] || $("cwin").open) return;
+    var c = state.c[id];
+    openWin({ id: id, a: c.a, x: c.x || "", z: c.z, t: c.t, s: isSound(c.a), p: c.p, b: c.b, o: c.o, l: c.l, list: list,
+              home: at, card: at.closest("section.q, section.v, li.d"), box: (list ? at.closest("li") : at).getBoundingClientRect() });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target, m = t.closest("mark.cm");
+    if (t.id === "cbtn" && pick) openWin(pick);
+    if (t.id === "cw-yes") save();
+    // « Annuler » and (owner 2026-12-13) « × »: the same close
+    if (t.id === "cw-no" || t.id === "cw-x") $("cwin").close();
+    // « Supprimer » in the window: what « supprimer » in « ✅ Validation » does, then the window closes
+    if (t.id === "cw-drop" && cur && cur.id) { drop(cur.id); $("cwin").close(); }
+    if (t.hasAttribute("data-see")) see(t.getAttribute("data-see"));
+    if (t.hasAttribute("data-edit")) edit(t.getAttribute("data-edit"), t, true);
+    if (t.hasAttribute("data-drop")) drop(t.getAttribute("data-drop"));
+    // a mark inside a <label> (a choice's or an own decision's text): the click's default action would answer or untick
+    // (Pass 85) a glossary word inside a mark shows its definition, never the comment's window
+    if (m && state.c[m.dataset.c] && !t.closest(".tip")) { e.preventDefault(); edit(m.dataset.c, m); }
+    // a pin on a video's or a sound's track: first at its second, paused
+    if (t.classList.contains("pin") && t.closest(".track") && state.c[t.dataset.c]) seekTo(state.c[t.dataset.c].a, state.c[t.dataset.c].t);
+    if (t.classList.contains("pin")) edit(t.getAttribute("data-c"), t);
+    // (Pass 85, O15, T14 d) « 💬 Commenter » beside an own decision: the window on its whole text (wholeText())
+    var dcm = t.closest(".dcm"), text = dcm && !$("cwin").open && wholeText($("d-" + dcm.getAttribute("data-dcm")).querySelector(".txt"));
+    if (text) { text.home = dcm; openWin(text); }
+  });
+  // (Pass 85) An own decision's whole text as a selection of all its words would give it (picked()'s shape; anchor Dnn): its
+  // block, from its first character to its last; null when it holds fewer than 3 characters
+  function wholeText(block) {
+    var nodes = own(block), r = document.createRange(), words = "", l = 0, texts = nodes.filter(function (n) { return n.nodeType === 3; });
+    nodes.forEach(function (n) { words += n.nodeType === 3 ? n.data : " "; l += size(n); });
+    if (!texts.length || Array.from(flat(words)).length < 3) return null;
+    r.setStart(texts[0], 0);
+    r.setEnd(texts[texts.length - 1], texts[texts.length - 1].length);
+    return { r: r, x: flat(words), a: anchorOf(block), b: blocks().indexOf(block), o: 0, l: l, home: block.closest("li.d") };
+  }
+
+  // ---- (Pass 85, O15, T14 b-c) a glossary word or a key question's mark (`.tip`): its words, its `aria-description`, in
+  // the one box #tip under it, kept inside the screen; shown on hover, focus and tap (a tap focuses it too), hidden when the
+  // pointer leaves it unfocused, on blur, Escape or a tap elsewhere. A tap on it answers, unticks, folds or comments nothing.
+  var tipAt = null;
+  function tipShow(el) {
+    var box = $("tip"), r = el.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    tipAt = el;
+    box.textContent = el.getAttribute("aria-description") || "";
+    box.style.left = scrollX + "px";  // (Pass 86) measured from the screen's left: left where it last stood, it could widen a phone's page
+    box.hidden = false;
+    box.style.left = scrollX + Math.max(8, Math.min(r.left, vw - box.offsetWidth - 8)) + "px";
+    box.style.top = scrollY + r.bottom + 6 + "px";
+  }
+  function tipHide() { tipAt = null; $("tip").hidden = true; }
+  // a button held (words being selected): no box, which would sit where « Commenter ce passage » comes
+  document.addEventListener("mouseover", function (e) { var el = e.target.closest && e.target.closest(".tip"); if (el && !e.buttons) tipShow(el); });
+  document.addEventListener("mouseout", function (e) {
+    var el = e.target.closest && e.target.closest(".tip");
+    if (el && el === tipAt && !el.contains(e.relatedTarget) && document.activeElement !== el) tipHide();
+  });
+  document.addEventListener("focusin", function (e) { if (e.target.classList && e.target.classList.contains("tip")) tipShow(e.target); });
+  document.addEventListener("focusout", function (e) { if (e.target === tipAt) tipHide(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && tipAt) tipHide(); });
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest && e.target.closest(".tip");
+    if (el) { e.preventDefault(); tipShow(el); }  // inside a choice's or a decision's label, a card's summary: nothing else
+    else if (tipAt && !e.target.closest("#tip")) tipHide();
+  });
+
+  // ---- a comment on an image: a click is a point, a drag over 3 % each way a frame (the mockup's zones()) ----
+  // The layer over the image takes the press: no text is selected, the image is never dragged, the card never folds. A
+  // press on a pin is the pin's (its comment's window opens: Pass 56). The place is kept in whole % of the image.
+  var drawing = null;
+  function pct(v) { return Math.round(v * 100); }
+  function at(layer, e) {
+    var r = layer.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  }
+  function drawTo(p) {
+    var s = drawing.start;
+    sized(drawing.box, Math.min(s[0], p[0]) * 100, Math.min(s[1], p[1]) * 100, Math.max(s[0], p[0]) * 100, Math.max(s[1], p[1]) * 100);
+  }
+  // A video (Pass 17): its own bar. « Lecture » plays it with its sound (at its end, from 0:00 again), « Pause » stops it; a
+  // click on the track moves it there, paused, and never comments; a pin on the track takes it to that pin's second.
+  function tick(id) { showTime(id); if (!VIDS[id].paused) requestAnimationFrame(function () { tick(id); }); }
+  // A sound (Pass 23): the same bar, and « Commenter à ce moment »: paused FIRST, held at that very time, then its second read
+  // (the floor of its time): the window, the bar, the line and the pin on the track all say that same whole second.
+  each(document.querySelectorAll(".pic video, .snd audio"), function (v) {
+    var id = v.id.replace(/-(video|audio)$/, ""), track = $(id + "-track"), at = $(id + "-at");
+    if (at) at.addEventListener("click", function () {
+      if ($("cwin").open) return;
+      v.pause();
+      v.currentTime = v.currentTime;
+      var t = now(v);
+      showTime(id);
+      openWin({ a: id, s: 1, t: t, x: "", home: at.closest("section.v"), box: at.getBoundingClientRect() });
+    });
+    VIDS[id] = v;
+    ["loadedmetadata", "durationchange"].forEach(function (k) { v.addEventListener(k, pins); });
+    ["timeupdate", "seeked", "pause", "ended"].forEach(function (k) { v.addEventListener(k, function () { showTime(id); }); });
+    v.addEventListener("play", function () { tick(id); });
+    $(id + "-play").addEventListener("click", function () {
+      if (v.paused) {
+        if (v.ended || v.currentTime >= lengthOf(v)) v.currentTime = 0;
+        v.play().then(null, function () { showTime(id); });
+      } else v.pause();
+      showTime(id);
+    });
+    track.addEventListener("click", function (e) {
+      var r = track.getBoundingClientRect();
+      if (e.target.closest(".pin") || !lengthOf(v)) return;
+      // (real-use 2026-12-18) on a video, to the tenth the bar then shows
+      var t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * lengthOf(v);
+      seekTo(id, v.tagName === "VIDEO" ? Math.min(lengthOf(v), Math.round(t * 10) / 10) : t);
+    });
+    // (real-use 2026-12-18) a video's finer controls (its bar's second row): the steps, the arrows on the timeline (1 s, with
+    // Shift 0,1 s), the speed (1× at each opening, never kept), « Plein écran » where the browser offers it: the player (the
+    // picture, its pins and frames, the bar); refused, the button goes and one line says what to do
+    var full = $(id + "-full"), speed = $(id + "-speed"), player = $(id + "-player");
+    if (!speed) return;
+    each(document.querySelectorAll("#" + id + "-b10, #" + id + "-b1, #" + id + "-f1, #" + id + "-f10"), function (b) {
+      var d = { b10: -1, b1: -0.1, f1: 0.1, f10: 1 }[b.id.slice(id.length + 1)];
+      b.addEventListener("click", function () { stepBy(id, d); });
+    });
+    track.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      stepBy(id, (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 0.1 : 1));
+    });
+    speed.value = "1";
+    speed.addEventListener("change", function () { v.playbackRate = +speed.value || 1; });
+    var shape = function () { if (v.videoHeight) $(id + "-pic").style.setProperty("--ar", v.videoWidth / v.videoHeight); };
+    v.addEventListener("loadedmetadata", shape);
+    shape();
+    full.hidden = !(document.fullscreenEnabled && player.requestFullscreen);
+    full.addEventListener("click", function () {
+      var no = function () { full.hidden = true; $(id + "-fullno").hidden = false; };
+      if (document.fullscreenElement === player) { document.exitFullscreen(); return; }
+      try { player.requestFullscreen().then(null, no); } catch (e) { no(); }
+    });
+    document.addEventListener("fullscreenchange", function () { full.textContent = document.fullscreenElement === player ? S.full_exit : S.full; });
+  });
+  each(document.querySelectorAll(".pic .layer"), function (layer) {
+    var id = layer.id.replace(/-layer$/, "");
+    layer.addEventListener("pointerdown", function (e) {
+      var v = VIDS[id], t;
+      if (e.button !== 0 || e.target !== layer || $("cwin").open) return;
+      e.preventDefault();
+      // a video: paused FIRST, held at that very time, then its second read: the window, the bar, the line and the pin
+      // all say that same whole second
+      if (v) { v.pause(); v.currentTime = v.currentTime; t = now(v); showTime(id); }
+      drawing = { layer: layer, start: at(layer, e), box: make("div", "", "", "zone"), t: t };
+      layer.appendChild(drawing.box);
+      layer.setPointerCapture(e.pointerId);
+      drawTo(drawing.start);
+    });
+    // A drawing is given up, its frame removed and nothing opened, when another button joins the left one (a right click:
+    // on Windows its menu takes the left release, the owner's report at MANUAL-1, Pass 17), and whenever the page loses the
+    // press without its release.
+    function giveUp() { if (drawing && drawing.layer === layer) { drawing.box.remove(); drawing = null; } }
+    layer.addEventListener("pointermove", function (e) {
+      if (!drawing || drawing.layer !== layer) return;
+      if (e.buttons !== 1) giveUp();
+      else drawTo(at(layer, e));
+    });
+    layer.addEventListener("pointercancel", giveUp);
+    layer.addEventListener("lostpointercapture", giveUp);
+    layer.addEventListener("contextmenu", giveUp);
+    layer.addEventListener("pointerup", function (e) {
+      if (!drawing || drawing.layer !== layer) return;
+      var s = drawing.start, p = at(layer, e), box = drawing.box, frame = Math.abs(p[0] - s[0]) > 0.03 && Math.abs(p[1] - s[1]) > 0.03;
+      var z = frame ? [pct(Math.min(s[0], p[0])), pct(Math.min(s[1], p[1])), pct(Math.max(s[0], p[0])), pct(Math.max(s[1], p[1]))]
+        : [pct(p[0]), pct(p[1]), pct(p[0]), pct(p[1])], t = drawing.t;
+      drawing = null;
+      if (!frame) box.remove();
+      openWin({ a: id, z: z, t: t, x: "", tmp: frame ? box : null, home: layer.closest("section.v"),
+                box: frame ? box.getBoundingClientRect() : { left: e.clientX - 40, top: e.clientY, bottom: e.clientY + 12 } });
+    });
+  });
+
+  // ---- a web page to validate (Pass 18): its frame runs the page's own script. « Commentaires »: a click on an element is
+  // caught on the frame's window before the page sees any of it (capture phase: the first listener of its path), and
+  // comments that element, its text quoted; « Test »: the page works as its own, nothing is commented. The
+  // outline and the pins are this page's, over the frame: nothing is written into the page shown, and the view is kept
+  // nowhere. Where the frame runs its page's script (Pass 41), this page reads nothing of its document: the bridge in it
+  // (validation.py BRIDGE) does there what wire() and the helpers below do, and the two talk by messages; with no Navigation
+  // API (no script in the frame, no bridge) wire() reads the document itself. One path per frame (s.bridge), never both.
+  // Since Pass 42 that frame is of no origin this page shares (no allow-same-origin): its page's script cannot reach this
+  // page, and what it may post is read below as coming from anyone (the frame setup, at the end). ----
+  // what an element says, as its comment quotes it: its visible text, spaces folded; none -> its alt, aria-label, title,
+  // placeholder or value. A checkbox or a radio says its label's text (a <label> around it, or label[for] its id), else
+  // nothing: its nearest parent with text is quoted, never its value (Pass 19, T3-5). The bridge holds a copy of it
+  // (validation.py BRIDGE): the two must stay the same
+  function says(el) {
+    if (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio")) return el.labels && el.labels.length ? flat(el.labels[0].innerText) : "";
+    var t = flat(el.innerText);
+    ["alt", "aria-label", "title", "placeholder"].forEach(function (k) { if (!t) t = flat(el.getAttribute(k)); });
+    if (!t && typeof el.value === "string") t = flat(el.value);
+    return t;
+  }
+  // the element a click comments: the one under the pointer, else its nearest parent that says something; never the page's
+  // body (its background is no element of it): null then, and no window
+  function spoken(s, node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    for (; el && el !== s.doc.body && el !== s.doc.documentElement; el = el.parentElement) if (says(el)) return el;
+    return null;
+  }
+  // where an element stands: its place among its parent's element children, from the body down
+  function pathOf(s, el) {
+    var p = [];
+    for (; el && el !== s.doc.body && el.parentElement; el = el.parentElement) p.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
+    return p;
+  }
+  // the element of a comment, found again: at its path, still saying its text; null when it is no longer there
+  function elementOf(s, c) {
+    var el = s.doc && s.doc.body;
+    for (var i = 0; el && i < c.p.length; i++) el = el.children[c.p[i]];
+    return el && says(el) === c.x ? el : null;
+  }
+  // the frame at its page's height (a frame not laid out, in a closed card or a hidden tab, waits), measured afresh each
+  // time: the frame set to the review window's height, the page's own box read there, the frame set to it, in one task (no
+  // paint between). Never its scrolled height, never from the frame's last height: a page sized on the screen (min-height:
+  // 100vh) shows one screen tall, what its margins add scrolls inside the frame, and it gets its height back after
+  // « Téléphone » (Pass 19, T3-2). The review page's scroll, clamped while the frame is at the window's height (the owner
+  // near the page's end), is put back in that same task: the measure never moves the owner's page.
+  // Over the bridge (Pass 41) the measure takes two steps: the frame set to the window's height and the bridge asked (the
+  // frame's height said: a frame in its own process gets it later), then, at its answer, the frame set to the page's height
+  // (fitted()) and the pins asked at that height. Meanwhile the frame's box keeps its height (min-height): the review page
+  // never gets shorter, so its scroll is never clamped and nothing has to be put back.
+  // (Pass 76, audit 10 A-F1) In a window inside a conversation (a channel), the window's height follows the review page's:
+  // a frame measured at the window's height grew the page, so the window, so the frame again, until the answer came (the
+  // window jumped). There the measure takes the screen's height, which never follows the window, and over the bridge the
+  // frame's box keeps the height its frame was last given (none yet: 0), what is more hidden, until fitted(): the review
+  // page's height moves once, when the frame gets its page's height. No channel: as before.
+  function tall() { return chan ? screen.availHeight : innerHeight; }
+  function fitSite(s) {
+    var root = s.doc && s.doc.documentElement, x = scrollX, y = scrollY;
+    if (!s.frame.getClientRects().length) return;
+    if (s.bridge) {
+      if (!s.asking && chan) { s.box.style.height = (s.fit || 0) + "px"; s.box.style.overflow = "hidden"; }
+      else if (!s.asking) s.box.style.minHeight = s.box.offsetHeight + "px";
+      s.asking = true;
+      s.frame.style.height = tall() + "px";
+      tell(s, { t: "fit", n: ++s.fitN, h: s.frame.clientHeight });
+      return;
+    }
+    if (!root) return;
+    s.frame.style.height = tall() + "px";
+    s.frame.style.height = Math.max(1, Math.ceil(root.getBoundingClientRect().height)) + "px";
+    if (scrollX !== x || scrollY !== y) scrollTo(x, y);
+  }
+  // the frame's box let go: its height its frame's again (fitted(), back(), a frame's load)
+  function loose(s) { s.box.style.minHeight = s.box.style.height = s.box.style.overflow = ""; }
+  // (Pass 42) a height a framed page's script says is at most TALLEST px: what is taller scrolls inside its frame (any script
+  // of that page can post the bridge's answer: it must not make the review page a million pixels tall)
+  var TALLEST = 20000;
+  function fitted(s, h) {
+    s.asking = false;
+    s.fit = Math.max(1, Math.min(TALLEST, Math.ceil(h)));
+    s.frame.style.height = s.fit + "px";
+    loose(s);
+    placePins(s);
+  }
+  // a pin per comment on this page at its element's top left corner (kept 12 px inside the frame), shown while the element
+  // is; a comment whose element is no longer found keeps its line and its row in « Mes commentaires », with no pin. Over the
+  // bridge (Pass 41): each comment's path and text sent, the corners come back in the same order (the ids stay here)
+  function placePins(s) {
+    var ids = [], shown = s.frame.getClientRects().length;
+    comments(state).forEach(function (it) {
+      var c = state.c[it.id], pin, el;
+      if (c.a !== s.id || !c.p) return;
+      pin = pinOf(it.id);
+      if (!pin) {
+        pin = make("button", "", String(num(it.id)), "pin");
+        pin.dataset.c = it.id;
+        pin.title = fill("comment_n", { n: num(it.id) });
+        pin.hidden = true;
+        s.box.appendChild(pin);
+      }
+      if (s.bridge && shown) { ids.push(it.id); return; }
+      el = !s.bridge && elementOf(s, c);
+      pinAt(pin, el && shown && el.checkVisibility({ visibilityProperty: true }) ? rectOf(el) : null);
+    });
+    if (!ids.length) return;
+    s.pinIds = ids;
+    tell(s, { t: "pins", n: ++s.pinN, h: s.frame.clientHeight, c: ids.map(function (id) { return [state.c[id].p, state.c[id].x]; }) });
+  }
+  // a pin at [left, top] of its element's box in the frame, or hidden (null)
+  function pinAt(pin, r) {
+    pin.hidden = !r;
+    if (r) { pin.style.left = Math.max(12, r[0]) + "px"; pin.style.top = Math.max(12, r[1]) + "px"; }
+  }
+  // over the bridge the pins follow the height's answer (fitted()); a frame not laid out asks nothing: its pins hidden
+  function refresh(id) { var s = SITES[id]; if (s) { fitSite(s); if (!s.bridge || !s.frame.getClientRects().length) placePins(s); } }
+  // after a click that may change the page: at once, and once its own changes have run
+  function later(id) { setTimeout(function () { refresh(id); }, 0); setTimeout(function () { refresh(id); }, 350); }
+  // an element's box as its frame's window sees it: [left, top, width, height, bottom] (the bridge's box() gives the same)
+  function rectOf(el) { var r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, r.bottom]; }
+  // the outline under the pointer, in « Commentaires »: drawn by this page, over the frame, at an element's box (rectOf())
+  function outline(s, r) {
+    r = r && s.mode === "c" && !$("cwin").open ? r : null;
+    s.hl.hidden = !r;
+    if (r) { s.hl.style.left = r[0] + "px"; s.hl.style.top = r[1] + "px"; s.hl.style.width = r[2] + "px"; s.hl.style.height = r[3] + "px"; }
+  }
+  function setMode(s, m) {
+    s.mode = m;
+    $(s.id + "-cm").setAttribute("aria-pressed", m === "c" ? "true" : "false");
+    $(s.id + "-try").setAttribute("aria-pressed", m === "t" ? "true" : "false");
+    s.hl.hidden = true;
+    if (s.bridge) hello(s);
+    refresh(s.id);
+  }
+  // « Téléphone »: the frame 390 px wide, the page laid out as on a phone
+  function setPhone(s, on) {
+    s.box.classList.toggle("phone", on);
+    $(s.id + "-pc").setAttribute("aria-pressed", on ? "false" : "true");
+    $(s.id + "-phone").setAttribute("aria-pressed", on ? "true" : "false");
+    refresh(s.id);
+    later(s.id);
+  }
+  // a click in « Commentaires »: the window on the element's text, beside it (« Réécrire le texte » included); k = [its text,
+  // its path, its box (rectOf())], read in the document (pickOn()) or brought by the bridge, null for no element. A path
+  // pathOk() refuses (an element too deep) opens nothing: load() and adopt() would not take its comment back (Pass 48, audit
+  // 2026-11-11 e A-002)
+  function chose(s, k) {
+    var fr;
+    if ($("cwin").open || !k || !pathOk(k[1])) { s.hl.hidden = true; return; }
+    outline(s, k[2]);
+    fr = s.frame.getBoundingClientRect();
+    openWin({ a: s.id, x: k[0], p: k[1], home: s.frame.closest("section.v"),
+              box: { left: fr.left + k[2][0], top: fr.top + k[2][1], bottom: fr.top + Math.min(k[2][4], fr.height) } });
+  }
+  function pickOn(s, e) { var el = spoken(s, e.target); chose(s, el && [says(el), pathOf(s, el), rectOf(el)]); }
+  // The frame's document, each time it loads: in « Commentaires » the press, the release, the click and a form's submit are
+  // stopped on its window before its page's own listeners (a page listening on its own window in the capture phase, with
+  // a listener added before these, hears them first: references/page.md § 1); a click with no pointer (`detail` 0: the click Enter
+  // in a form's field makes on its submit button) is stopped and opens nothing; in « Test » a link out of the
+  // page goes nowhere and a form's submit sends nothing (the CSP), its page's script runs.
+  var STOP = ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "auxclick", "contextmenu", "submit"];
+  function wire(s) {
+    var doc = s.frame.contentDocument, win = s.frame.contentWindow;
+    if (!doc || !win || !doc.body || doc === s.doc) return;
+    s.doc = doc;
+    STOP.forEach(function (k) {
+      win.addEventListener(k, function (e) { if (s.mode === "c") { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    });
+    win.addEventListener("click", function (e) {
+      var a;
+      if (s.mode === "c") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.detail) pickOn(s, e);
+        return;
+      }
+      a = e.target.closest && e.target.closest("a[href]");
+      if (a && !/^\s*(#|javascript:)/i.test(a.getAttribute("href"))) e.preventDefault();
+      later(s.id);
+    }, true);
+    // a `#x` link the page does not handle itself: its address is the review page's own file (a srcdoc's base), so it moves
+    // inside the frame instead (it scrolls there; the page's `hashchange` runs), with or without the page's script (Pass 21)
+    win.addEventListener("click", function (e) {
+      var a = s.mode === "t" && !e.defaultPrevented && e.target.closest && e.target.closest("a[href]");
+      if (a && /^\s*#/.test(a.getAttribute("href"))) { e.preventDefault(); win.location.hash = a.hash; }
+    });
+    win.addEventListener("mousemove", function (e) { var el; if (s.mode === "c") { el = spoken(s, e.target); outline(s, el && rectOf(el)); } }, true);
+    doc.documentElement.addEventListener("mouseleave", function () { if (!$("cwin").open) s.hl.hidden = true; });
+  }
+  // (Pass 41) to the bridge: a message posted with the target "*" (a frame with its script has no origin: Pass 42): it
+  // carries nothing secret, a mode, a path, a request for a height; the framed page's own listeners hear it too (it is posted
+  // to its window), and what they hear is what that page shows anyway. `mode` also brings STOP; its first one, sent when the
+  // frame has loaded, sets the bridge's listeners (as wire() set them then)
+  function tell(s, m) { var w = s.frame.contentWindow; m.vb = 1; if (w) w.postMessage(m, "*"); }
+  function hello(s) { tell(s, { t: "mode", m: s.mode, k: STOP }); }
+  // the bridge's messages: one counts only from the window of a frame of this page whose page runs its script (a message
+  // with no source matches none) and with the shape expected; this page takes from it only a text (a string, spaces folded
+  // again: cut where comments are cut, as before), a path (whole numbers) and boxes and a height (finite numbers), never
+  // markup, an id, a selector or a function name: anything else is dropped. (Pass 42) That window is the framed page's too:
+  // its own script can post any of these. So none of them writes anything: an outline, a refresh, the comment window OPENED
+  // on a text (saving it is the owner's click), a height (clamped: TALLEST), pins placed (inside the stage, which clips them),
+  // the answer to « are you there » (stay()): never an answer, a verdict, a comment or the stamp
+  function nums(a, n) { return Array.isArray(a) && a.length === n && a.every(function (v) { return typeof v === "number" && isFinite(v); }) ? a : null; }
+  function whole(p) { return Array.isArray(p) && p.every(function (v) { return Number.isInteger(v) && v >= 0; }) ? p : null; }
+  addEventListener("message", function (e) {
+    var d = e.data, s = null, shown, pin;
+    Object.keys(SITES).forEach(function (id) { if (e.source && SITES[id].bridge && SITES[id].frame.contentWindow === e.source) s = SITES[id]; });
+    if (!s || !d || typeof d !== "object" || d.vb !== 1) return;
+    if (d.t === "over" && (d.r === null || nums(d.r, 5))) outline(s, d.r);
+    else if (d.t === "out") { if (!$("cwin").open) s.hl.hidden = true; }
+    else if (d.t === "later") later(s.id);
+    else if (d.t === "pick" && s.mode === "c") {
+      if (!("x" in d)) chose(s, null);
+      else if (typeof d.x === "string" && flat(d.x) && whole(d.p) && nums(d.r, 5)) chose(s, [flat(d.x), d.p, d.r]);
+    } else if (d.t === "fit" && s.asking && d.n === s.fitN && typeof d.h === "number" && isFinite(d.h)) fitted(s, d.h);
+    else if (d.t === "fit" && s.ping && d.n === s.ping) s.ping = null;
+    else if (d.t === "pins" && d.n === s.pinN && Array.isArray(d.b) && d.b.length === s.pinIds.length) {
+      shown = s.frame.getClientRects().length;
+      s.pinIds.forEach(function (id, i) { var p = pinOf(id); if (p) pinAt(p, shown ? nums(d.b[i], 2) : null); });
+      // « voir » on a comment of this page: its pin once placed (see())
+      if (s.see) { pin = pinOf(s.see); s.see = null; if (pin && !pin.hidden) go(pin); }
+    }
+  });
+  // (Pass 42) The frame comes with no `allow-scripts` (validation.py SANDBOX: `allow-same-origin allow-forms`): its page has
+  // run no script, no meta refresh. With the Navigation API its page gets its script in a frame of no origin
+  // (`allow-scripts allow-forms`): its script cannot reach this page (its document, its saved answers, on Claude its
+  // database) nor any storage. There the guard (validation.py GUARD) holds nothing (a document of no origin gets no
+  // `navigate` event): this page's own policy holds the frame, `frame-src 'none'`, added to its head once, before a frame
+  // gets its script. Whatever takes the frame elsewhere (a script's `location`, a meta refresh, a link, a form) lands it on
+  // the browser's error page, nothing asked for, and that frame is put back (back()). With no Navigation API, no policy:
+  // the frame stays without script, the line under it says so, wire() reads its document (byte for byte as before).
+  var LEFT = -1e9, PING = 0;
+  if (window.navigation && document.querySelector(".site iframe")) {
+    // (its name in lower case: a browser matches http-equiv in any case, and the page's one CSP in capitals stays the frame's)
+    var policy = make("meta");
+    policy.httpEquiv = "content-security-policy";
+    policy.content = "frame-src 'none'";
+    document.head.appendChild(policy);
+    // the browser names no frame: only when a frame was refused
+    document.addEventListener("securitypolicyviolation", function (e) { if (e.violatedDirective === "frame-src" || e.effectiveDirective === "frame-src") LEFT = Date.now(); });
+  }
+  // Which frame left: the error page cannot be read and runs no bridge. On each load of a frame with its script its bridge
+  // is asked « are you there » (a height request with an id of its own, at the height the frame was just given: answered at
+  // once, the bridge being the head's first script after the guard). No answer within 2 s, and either a frame was refused
+  // since 2 s before that load (the error page) or the load is none this page caused (s.mine: each srcdoc it sets; a page
+  // that went where no policy refuses, `about:blank`, its own `about:srcdoc` with a form's query) = this frame left its page.
+  // A page that silences its own bridge is put back too: it hurts only itself. A load this page caused with no refusal is
+  // never put back, so no put-back fights the frame's first loads: when the built one (no script) still comes after this
+  // script ran, it is counted as ours and the next one, the page with its script, answers.
+  function stay(s, ours) {
+    var n = s.ping = "here" + (++PING), t = Date.now();
+    tell(s, { t: "fit", n: n, h: s.frame.clientHeight });
+    setTimeout(function () { if (s.ping === n && s.bridge && (LEFT > t - 2000 || !ours)) back(s); }, 2000);
+  }
+  // put back: its srcdoc set again (a new document: what the page did is gone), the line under the frame says so; a 4th
+  // departure within 10 s of the first of its last 3 put-backs (a meta refresh at 0 s, a script leaving at once: a loop),
+  // the frame gets its sandbox as built (no script, no meta refresh) and wire() reads it, as with no Navigation API
+  function back(s) {
+    var now = Date.now(), line = $(s.id + "-away");
+    s.ping = null;
+    s.asking = false;
+    loose(s);
+    s.hl.hidden = true;
+    s.backs = s.backs.filter(function (t) { return now - t < 10000; });
+    if (s.backs.length < 3) s.backs.push(now);
+    else { s.bridge = false; s.doc = null; s.frame.setAttribute("sandbox", s.built); }
+    if (!line) { line = make("p", s.id + "-away", "", "pichint"); $(s.id + "-nonav").after(line); }
+    line.textContent = s.bridge ? S.away : S.away_stop;
+    s.mine++;
+    s.frame.setAttribute("srcdoc", s.frame.getAttribute("srcdoc"));
+  }
+  each(document.querySelectorAll(".site iframe"), function (frame) {
+    var id = frame.id.replace(/-frame$/, ""), s = { id: id, frame: frame, box: $(id + "-site"), hl: make("div", "", "", "sitehl"), mode: "c", doc: null,
+      bridge: !!window.navigation, fitN: 0, pinN: 0, pinIds: [], asking: false, see: null, ping: null, backs: [], mine: 0, built: frame.getAttribute("sandbox") };
+    s.hl.hidden = true;
+    s.box.appendChild(s.hl);
+    SITES[id] = s;
+    // each load: over the bridge a new document (an ask of the one before goes unanswered; is it on its page?), else wire() on it
+    frame.addEventListener("load", function () {
+      var ours = s.mine > 0;
+      if (ours) s.mine--;
+      if (s.bridge) { s.asking = false; loose(s); hello(s); }
+      else wire(s);
+      refresh(id);
+      if (s.bridge) stay(s, ours);
+    });
+    // a frame's sandbox takes effect at its next navigation: the srcdoc set again is that navigation (its page loaded again,
+    // under the new sandbox, the policy already in this page's head)
+    if (window.navigation) {
+      frame.setAttribute("sandbox", "allow-scripts allow-forms");
+      s.mine = 1;
+      frame.setAttribute("srcdoc", frame.getAttribute("srcdoc"));
+    } else $(id + "-nonav").hidden = false;
+    // a frame loaded before this script ran: its load event is gone
+    if (!s.bridge && frame.contentDocument && frame.contentDocument.readyState === "complete" && frame.contentWindow.location.href === "about:srcdoc") wire(s);
+    $(id + "-cm").addEventListener("click", function () { setMode(s, "c"); });
+    $(id + "-try").addEventListener("click", function () { setMode(s, "t"); });
+    $(id + "-pc").addEventListener("click", function () { setPhone(s, false); });
+    $(id + "-phone").addEventListener("click", function () { setPhone(s, true); });
+  });
+
+  load();
+  QS.forEach(function (q) { wasMoot[q.id] = moot(state, q); });
+  CARDS.forEach(function (q) {
+    var fold = q.sec.querySelector(".question-fold");
+    if (q.fold && state.u[q.id]) { byScript[q.id] = 1; fold.open = true; }
+    // (review F1) a click or the focus in a card the page opened: he is in it
+    q.sec.addEventListener("click", function () { if (byScript[q.id] && fold.open) opened(q); });
+    q.sec.addEventListener("focusin", function () { if (byScript[q.id] && fold.open) opened(q); });
+    fold.addEventListener("toggle", function () {
+      if (!fold.open && VIDS[q.id]) VIDS[q.id].pause();  // a folded card's video never plays on
+      if (fold.open && SITES[q.id]) refresh(q.id);  // a web page's frame laid out at last: its height, its pins
+      // (Pass 69) any card opened, by any gesture (its title, a link), is opened for good on this device; (review F1) one
+      // the page opened, once on screen
+      if (!fold.open) delete byScript[q.id];
+      else if (!byScript[q.id] || inView(q)) opened(q);
+      if (!q.fold) return;
+      if (fold.open) state.u[q.id] = 1;
+      else delete state.u[q.id];
+      store();
+      q.sec.toggleAttribute("data-folded", folded(state, q));
+      paintLeft();  // (Pass 86) an earlier round's card unfolded: the tabs read it again
+    });
+  });
+  store();
+  paint();
+  // (Pass 86, T15 b) the page opens on the first tab whose name is bordeaux, else the first tab
+  var first = TABS.filter(function (t) { return t.hasAttribute("data-left"); })[0];
+  show(first ? TABS.indexOf(first) + 1 : 1);
+  if (dbState === "wait") {
+    dbLate = setTimeout(function () { if (dbState === "wait") { dbSlow = true; status(); } }, LATE_MS);
+    Promise.resolve().then(function () { return window.claude.use("db"); }).then(function (ns) {
+      clearTimeout(dbLate);
+      dbSlow = false;
+      if (!ns) { dbState = "off"; status(); return; }
+      return attach(ns);
+    }).then(null, function () { clearTimeout(dbLate); dbSlow = false; db = null; dbState = "fail"; status(); });
+  }
+})();
+</script>
+</body>
+</html>

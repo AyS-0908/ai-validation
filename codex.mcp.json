@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ai-validation": {
+      "command": "node",
+      "args": [
+        "skills/ai-validation/scripts/mcp_app/server.mjs"
+      ],
+      "cwd": "."
+    }
+  }
+}

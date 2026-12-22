@@ -1,0 +1,46 @@
+# ai-validation
+
+**Toutes les questions de votre IA sur une page web visuelle et modifiable, DANS le chat.**
+
+Version de test, gratuite pour un usage non commercial. [English version](README.md)
+
+Quand une IA attend de vous plusieurs décisions, ou votre accord sur un texte, une image, une vidéo ou une page web, elle écrit souvent un long message. Avec ce plugin, elle prépare une page : vous cliquez vos choix, vous commentez ce que vous voulez changer, vous cliquez « Valider », et l'IA lit vos réponses.
+
+La page est en français pour un lecteur français, en anglais pour tout autre.
+
+## Installer
+
+| Appli | Ce que vous faites |
+|---|---|
+| Claude (web ou bureau) | « Plugins », « Ajouter », « Ajouter une marketplace », collez `https://github.com/AyS-0908/ai-validation`, puis « Ajouter » sur le plugin. Activez la synchronisation automatique (« Sync automatically ») pour recevoir les nouvelles versions. |
+| ChatGPT sur ordinateur (Codex) | Collez la phrase ci-dessous dans un chat. |
+| Antigravity | Collez la phrase ci-dessous dans un chat. |
+
+> Installe le plugin ai-validation depuis https://github.com/AyS-0908/ai-validation en suivant son fichier INSTALL.md.
+
+Sauf si vous avez changé ses réglages, l'appli vous demande votre accord avant chaque commande. Une fois le plugin installé, fermez-la puis rouvrez-la.
+
+## L'utiliser
+
+Dites « page de validation » dans un chat, ou laissez l'IA proposer la page quand elle a beaucoup de questions.
+
+- Claude : la page s'ouvre dans la conversation. Répondez, cliquez « Valider », puis écrivez « fait ».
+- ChatGPT sur ordinateur et Antigravity : la page s'ouvre dans une fenêtre du chat. Cliquez « Valider » : vos réponses arrivent seules à l'IA.
+- Pas de fenêtre ? La page s'ouvre dans votre navigateur. Cliquez « Valider », puis collez vos réponses dans le chat.
+
+## Où vont vos réponses
+
+- Claude : la page et vos réponses sont enregistrées dans votre propre compte Claude, en privé.
+- ChatGPT sur ordinateur, Antigravity et votre navigateur : la page et vos réponses restent sur votre ordinateur, dans un dossier `validation` de votre projet. L'IA que vous utilisez les lit, comme tout ce que vous lui écrivez.
+
+Quand vous écrivez « fait » après avoir répondu dans votre navigateur, l'IA lit votre presse-papiers pour y trouver vos réponses ; elle n'utilise rien d'autre de ce qu'il contient.
+
+Ce plugin n'envoie rien à son auteur.
+
+## Ce qu'il lui faut
+
+Python 3 sur votre ordinateur. Dans ChatGPT, aussi Git pour installer le plugin et Node.js 20 ou plus récent pour afficher la fenêtre. L'IA vous dit quand il en manque un, et ne l'installe que si vous êtes d'accord. Claude sur le web n'a besoin d'aucun des trois.
+
+## Vos retours
+
+Ouvrez une « issue » sur cette page.

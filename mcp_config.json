@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "ai-validation": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/skills/ai-validation/scripts/mcp_app/server.mjs"
+      ]
+    }
+  }
+}

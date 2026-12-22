@@ -1,0 +1,13 @@
+{
+  "name": "ai-validation",
+  "owner": {
+    "name": "AyS-0908"
+  },
+  "plugins": [
+    {
+      "name": "ai-validation",
+      "source": "./",
+      "description": "Put the decisions an AI needs from you on one page of clickable choices, inside the chat, and give it your answers back."
+    }
+  ]
+}
