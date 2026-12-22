@@ -40,7 +40,7 @@ Say that the plugin is installed, that the app must be closed completely and ope
 
 ## Claude
 
-The user does it in the app, no command: « Plugins », « Add », « Add marketplace », the address https://github.com/AyS-0908/ai-validation, then « Add » on the plugin. No window in Claude: the page opens in the conversation.
+The user does it in the app, no command: « Plugins », « Add », « Add marketplace », the address https://github.com/AyS-0908/ai-validation, then « Add » on the plugin. No window in Claude: the AI gives a link to the page, which opens on Claude.
 
 ## Update
 

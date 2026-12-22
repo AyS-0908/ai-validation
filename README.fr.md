@@ -24,7 +24,7 @@ Sauf si vous avez changé ses réglages, l'appli vous demande votre accord avant
 
 Dites « page de validation » dans un chat, ou laissez l'IA proposer la page quand elle a beaucoup de questions.
 
-- Claude : la page s'ouvre dans la conversation. Répondez, cliquez « Valider », puis écrivez « fait ».
+- Claude : l'IA vous donne un lien ; cliquez-le, la page s'ouvre dans Claude, visible par vous seul. Répondez, cliquez « Valider », puis écrivez « fait ».
 - ChatGPT sur ordinateur et Antigravity : la page s'ouvre dans une fenêtre du chat. Cliquez « Valider » : vos réponses arrivent seules à l'IA.
 - Pas de fenêtre ? La page s'ouvre dans votre navigateur. Cliquez « Valider », puis collez vos réponses dans le chat.
 

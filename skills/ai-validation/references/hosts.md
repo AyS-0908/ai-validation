@@ -2,7 +2,7 @@
 
 Read when `SKILL.md` § 4 sends you here: your app's own way to open the page and to hand his answers back. Desktop apps first; the web apps' way is kept as it was, never retested.
 
-## Opening the page
+## Opening the page in his browser (`SKILL.md` § 4 step 1)
 
 - Your commands run on his computer (Claude Code, Codex, Antigravity, a terminal): `build <validation folder> --open` opens `page.html` for him once nothing is left to fix (else open it yourself: Windows `cmd /c start "" "<path>"`, or in PowerShell `Invoke-Item '<path>'`; macOS `open "<path>"`), and give the full path of the `page:` line; he can open it again by double-click, in Edge or Chrome.
 - Claude desktop app: never a `file:///` link; one clicked there opens a preview where the form cannot be used. Never its browser pane either: a page served there runs, but « Valider » cannot copy his answers (checked 2026-12-20).

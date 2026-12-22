@@ -80,7 +80,7 @@ python -B scripts/validation.py build <validation folder>
 
 ## 4. Hand the page to the owner
 
-No question about where (owner 2026-12-20). He asked for his browser (« navigateur », “browser”) → step 1 below, in his Edge or Chrome. Else this session lists the tool `show-validation-page` in an app showing windows → call it with the validation folder's absolute path (it runs `build` there itself) and skip steps 1-3 below: its result says what to do with his message (you cannot see the window: never tell him it is displayed); refused with `build`'s `FAIL` lines → fix each, call again; refused otherwise, or he says no window shows or it stays on its loading line → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 below (why it refused: `references/window.md`). Not listed → step 1 below.
+No question about where (owner 2026-12-20). He asked for his browser (« navigateur », “browser”) → step 1 below, in his Edge or Chrome. Else this session lists the tool `show-validation-page` in an app showing windows → call it with the validation folder's absolute path (it runs `build` there itself) and skip steps 1-3 below: its result says what to do with his message (you cannot see the window: never tell him it is displayed); refused with `build`'s `FAIL` lines → fix each, call again; refused otherwise, or he says no window shows or it stays on its loading line → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 below (why it refused: `references/window.md`). Not listed, on Claude, and this session can publish an artifact with a database (`Artifact`, or an artifact server's tools; one still to load counts) → the artifact is THE page: § 3's `build` without `--open`, then `references/claude-artifact.md`, step 1 skipped: never his browser as well (answers given in one copy are missing from the other). Neither → step 1 below.
 
 Tell the owner, in his language, in plain words:
 
@@ -91,7 +91,6 @@ Tell the owner, in his language, in plain words:
 
 - An English page (grammar § 1): its buttons are named in `references/page.md`'s table; where this file says « fait », he writes “done”.
 - Naming a card to him: its label as the page shows it (`Q1-01`: section 1, question 1; `V2-01`) and its title, never `Qnn` or `Vnn` alone; a comment « commentaire <n> »; an own decision its `Dnn`.
-- On Claude, when this session can publish an artifact with a database: ALSO publish the page, `references/claude-artifact.md`.
 
 The pasted text, one line per item, in this order:
 

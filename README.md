@@ -24,7 +24,7 @@ Unless you changed its settings, the app asks for your permission before each co
 
 Say « validation page » in a chat, or let the AI propose the page when it has many questions for you.
 
-- Claude: the page opens in the conversation. Answer, press « Validate », then write « done ».
+- Claude: the AI gives you a link; click it, the page opens on Claude, visible to you alone. Answer, press « Validate », then write « done ».
 - ChatGPT desktop app and Antigravity: the page opens in a window of the chat. Press « Validate »: your answers reach the AI by themselves.
 - No window? The page opens in your browser. Press « Validate », then paste your answers in the chat.
 
