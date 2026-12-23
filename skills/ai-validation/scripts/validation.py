@@ -18,6 +18,7 @@ build reads <folder>/questions.md; when the file is correct it writes <folder>/p
     exit 0 = OK (information lines `note` allowed); last line `page: <path>`
     exit 1 = structure failure: every `FAIL questions.md:<line>:` line names the line; no page
     exit 2 = usage error: the message says what was expected; no page
+    --chat: also <folder>/page.chat.html, the page's code for a chat that draws HTML itself (Claude), or the reason why not
 read checks questions.md, then reads <folder>/answers.txt (the text the page copied), then
 writes the answers into questions.md and prints one contract line per item.
     exit 0 = the `OK` line of build, then the contract; last line `validated: ...`
@@ -38,6 +39,7 @@ import datetime
 import difflib
 import hashlib
 import html
+import html.parser
 import json
 import os
 import re
@@ -234,7 +236,8 @@ PAGE_BYTES = 16_000_000
 KINDS_TEXT = (f"a .md or .txt file, or a {IMAGE_TEXT} image, or a {VIDEO_TEXT} video, or a {SOUND_TEXT} sound, or a {WEB_TEXT} "
               f"web page")
 # the files of a validation folder that `build` and `read` write: never an item's text (its fingerprint would move)
-OWN_FILES = (FILE_NAME, ANSWERS_NAME, PAGE_NAME, JOB_NAME)
+CHAT_NAME = "page.chat.html"  # `build --chat`
+OWN_FILES = (FILE_NAME, ANSWERS_NAME, PAGE_NAME, JOB_NAME, CHAT_NAME)
 # (real-use 2026-12-18) where `read` keeps a copy of each text item's file as he last read it: seen\<Vnn><ext>
 SEEN_DIR = "seen"
 # the answers `read` wrote that fold a card on a later round's page (question_html)
@@ -269,6 +272,7 @@ ABOUT_RE = re.compile(r"^(V[0-9]+)(?!\w)\s*(.*)$", re.I)  # `Porte sur : Vnn`, a
 DECISION_RE = re.compile(r"^\s*[-*+]\s+\[([ xX])\]\s*\*\*\s*(D[0-9]+)\s*" + DASH + r"?\s*\*\*\s*"
                          + DASH + r"?\s*(.*)$", re.I)
 ROW_ID_RE = re.compile(r"^[QD][0-9]+$", re.I)
+CELL_RE = re.compile(r"(?<!\\)\|")  # what parts two cells of a row: a `|`, never an escaped one
 ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|([0-9]+)[.)])\s+(.*)$")
 RULE_RE = re.compile(r"^\s*([-*_])(?:\s*\1){2,}\s*$")
 SEPARATOR_RE = re.compile(r"^:?-+:?$")
@@ -348,7 +352,7 @@ def parse(text):
     doc = {"questions": [], "items": [], "decisions": [], "rows": [], "rulings": {}, "names": {}, "stray": [], "untitled": [], "bad_bullets": [],
            "outside": [], "own_line": None, "register_line": None, "last_line": last, "title": None,
            "title_line": None, "stamp": None, "flow": [], "heads": [], "leads": {}, "glossary": [], "gloss_bad": [],
-           "lang": lang}
+           "lang": lang, "ruling_col": None}
     block = []      # the quote block being read: (line number, text, inside a fenced block)
     fence = None    # (marker character, opened inside a quote block)
     section = None
@@ -360,7 +364,7 @@ def parse(text):
             block.clear()
 
     for n, raw in enumerate(lines, 1):
-        stamp = voc.stamp_re.match(raw.rstrip()) if n - 1 == doc["title_line"] else None
+        stamp = voc.stamp_re.match(raw.rstrip()) if n - 1 == (doc["title_line"] or 0) else None  # line 1 with no title: write_back()
         if stamp:
             doc["stamp"] = stamp.group(1)
             continue
@@ -434,7 +438,7 @@ def parse(text):
             d = DECISION_RE.match(raw)
             answer = voc.own_answer_re.match(raw)
             if d:
-                doc["decisions"].append({"id": d.group(2).upper(), "line": n, "text": d.group(3), "end": n,
+                doc["decisions"].append({"id": d.group(2).upper(), "line": n, "text": d.group(3), "end": n, "box": d.group(1),
                                          "answer": None, "answer_line": None, "lang": lang})
             elif answer and doc["decisions"] and doc["decisions"][-1]["end"] == n - 1:
                 # the owner's answer `read` wrote right under the decision (grammar § 9)
@@ -449,10 +453,15 @@ def parse(text):
         elif section == "register" and raw.lstrip().startswith("|"):
             cells = raw.strip().strip("|").split("|")
             cell = cells[0].strip(" *`")
+            held = CELL_RE.split(raw.strip().strip("|"))
+            # (D05) the header: a column stands after `Ruling`; a row of its own id is never the header, whatever its item's name
+            if not ROW_ID_RE.match(cell) and "ruling" in [key(c.strip(" *`")) for c in held[:-1]]:
+                doc["ruling_col"] = [key(c.strip(" *`")) for c in held].index("ruling")
             if ROW_ID_RE.match(cell):
                 doc["rows"].append((cell.upper(), n))
+                at = doc["ruling_col"]
                 if len(cells) > 1:
-                    doc["rulings"].setdefault(cell.upper(), cells[-1].strip())
+                    doc["rulings"].setdefault(cell.upper(), (held[at] if at is not None and at < len(held) else cells[-1]).strip())
                 if len(cells) > 2:
                     doc["names"].setdefault(cell.upper(), cells[1].strip())  # the Item cell: a key's short name
     close()
@@ -498,6 +507,7 @@ def read_block(doc, block, section=None):
                                       "line": n, "value": label.group(2).strip()})
         elif current["fields"] and text:
             current["fields"][-1]["value"] += " " + text
+            current["fields"][-1]["end"] = n  # the last line its value runs on to: write_back() replaces it whole
     if quotation:
         doc["flow"].append(("quote", quotation, section))
 
@@ -540,6 +550,11 @@ def check_question(q, fail, note):
         if k not in seen:
             fail(q["line"], f"{qid}: label « {shown_of[k]} » is missing - "
                             f"expected labels: {voc.order_text}")
+    if not q["title"].strip("*_` "):  # (D11) a card he could not answer: noted, never refused
+        note(q["line"], f"{qid}: its title is empty - expected the question he answers")
+    for k in ("aujourd'hui", "enjeu"):
+        if k in seen and not seen[k]["value"].strip("*_` "):
+            note(seen[k]["line"], f"{qid}: « {shown_of[k]} » is empty - expected one line, or he answers without it")
     q["prev"] = seen["votre reponse precedente"]["value"] if "votre reponse precedente" in seen else ""
     decided = seen["votre decision"]["value"] if "votre decision" in seen else ""
     prev_label, decision_label = shown_of["votre reponse precedente"], shown_of["votre decision"]
@@ -592,6 +607,8 @@ def check_question(q, fail, note):
         else:
             note(f["line"], f"{qid} {f['shown']}: no [effort: ...] tag")
         f["text"] = value.strip()
+        if not f["text"].strip("*_` "):
+            note(f["line"], f"{qid}: « {f['shown']} » is empty - expected what he would choose")
         if len(f["effect"].split()) > EFFECT_WORDS:
             note(f["line"], f"{qid} {f['shown']}: its effect holds {len(f['effect'].split())} words - expected one "
                             f"line of at most {EFFECT_WORDS} words: what this choice changes for the owner")
@@ -1151,6 +1168,11 @@ def lint(text, folder=None):
                             f"an id is never reused: expected the next free number")
         else:
             decisions[d["id"]] = d["line"]
+        if not d["text"].strip("*_` "):  # (D11)
+            note(d["line"], f"{d['id']}: no words after its id - expected what you decided, and why")
+        if d["box"] == " ":
+            note(d["line"], f"{d['id']}: `[ ]` is read as `[x]`, the page shows it ticked - a point you did not decide is a "
+                            f"question, never an own decision")
 
     own, register = doc["own_line"], doc["register_line"]
     if own is None:
@@ -2284,7 +2306,7 @@ def check(folder):
         return 1, out, None, None, path, None, []
     info = [x for x in out if x.startswith(("jargon ", "note "))]
     job, job_data, job_note = job_for(os.path.dirname(path), stats["doc"])
-    data = page(stats["doc"], folder, job).replace("\r\n", "\n").encode("utf-8")
+    data = page(stats["doc"], folder, job).replace("\r\n", "\n").replace("\x00", "").encode("utf-8")  # (D07) no browser keeps a NUL
     heavy = too_heavy(stats["doc"], len(data))
     if heavy:
         return 1, [f"FAIL {FILE_NAME}:{heavy[0]}: {heavy[1]}"] + out[1:] + [
@@ -2337,6 +2359,167 @@ def build_open(folder):
     return 0, out[:-1] + [f"opened: {target}" if reason is None else f"not opened: {reason}", out[-1]]
 
 
+# (chat drawing, 2026-12-23) `build --chat`: the page as code for a chat that draws HTML itself (Claude's drawing tool). The AI
+# copies that code into the tool: the page's markup and CHAT_LOADER, the page's frame (its style and script) fetched from the
+# public repository at this copy's own version, through jsDelivr (one of the addresses such a drawing may reach). The page
+# runs in a frame of its own: the chat's styles would win over the page's.
+CHAT_CHARS = 30000  # the AI writes every character of it: past this, about a minute or more; the page goes by its link
+CHAT_FROM = "https://cdn.jsdelivr.net/gh/AyS-0908/ai-validation@%s/skills/ai-validation/scripts/page_template.html"
+CHAT_VERSION = "version.txt"  # beside this script in a published copy alone (publish/build_public.py writes it): its version
+CHAT_VOID = "area base br col embed hr img input link meta source track wbr".split()  # elements with no end tag
+CHAT_BLANK_RE = re.compile("[ \t\r\n\f\u00a0\u202f]+")
+CHAT_WORDS = {
+    "fr": ("Page de validation", "Chargement de la page…", "Réponses de la page :",
+           "La page n'a pas pu s'afficher ici. Écrivez « lien » dans le chat : elle s'ouvrira autrement.",
+           "Toujours rien une fois la réponse du chat terminée ? Écrivez « lien » dans le chat : la page s'ouvrira autrement."),
+    "en": ("Validation page", "Loading the page…", "Answers from the page:",
+           "The page could not be shown here. Write “link” in the chat: it will open another way.",
+           "Still nothing once the chat has finished answering? Write “link” in the chat: the page will open another way."),
+}
+# In the drawing: the markup judged by its sum (a word, a tag, an attribute the AI dropped or changed: no page), the frame by
+# its hash; the page's channel (window.aivChannel, Pass 70) hands his text to `sendPrompt`, a first line of ours before it: a
+# draft already in his message box is glued to that line, never to an answer. `sendPrompt` missing, throwing or refusing: the
+# page is told (audit 2026-12-23 S2). The page says when it is painted; loaded and silent, it is taken away (S9).
+# @NAMES@: the attributes this page's markup holds; one that is none of them (a browser extension's) is not judged.
+CHAT_LOADER = """<script>
+(async function () {
+  var box = document.getElementById("aiv"), line = document.getElementById("aiv-loading"), W = @WORDS@, cut = "\\n<script>\\n";
+  var names = @NAMES@, blank = /[ \\t\\r\\n\\f\\u00a0\\u202f]+/g;
+  function words(n) {
+    var s = "";
+    n.childNodes.forEach(function (c) {
+      if (c.nodeType === 3) s += c.data;
+      if (c.nodeType !== 1) return;
+      var held = Array.from(c.attributes, function (a) { return [a.name.toLowerCase(), a.value.replace(blank, "_")]; });
+      s += "<" + [c.localName.toLowerCase()].concat(held.filter(function (a) { return names.includes(a[0]); }).map(function (a) { return a.join("="); }).sort()).join("|") + ">" + words(c) + "</>";
+    });
+    return s;
+  }
+  function refuse(why) { line.textContent = W[3]; console.error("ai-validation: " + why); }
+  try {
+    document.getElementById("aiv-help").remove();
+    var h = 2166136261, i, w = (box.dataset.fp + box.dataset.seed + box.dataset.job + box.dataset.lang + words(box)).replace(blank, "");
+    for (i = 0; i < w.length; i++) h = Math.imul(h ^ w.charCodeAt(i), 16777619);
+    if ((h >>> 0).toString(16).padStart(8, "0") !== box.dataset.sum) throw new Error("the copied page differs from the page built");
+    var r = await fetch("@FROM@", { integrity: "@HASH@", signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error("answer " + r.status);
+    var t = await r.text(), body = document.createElement("body"), f = document.createElement("iframe");
+    ["fp", "seed", "job", "lang"].forEach(function (k) { body.setAttribute("data-" + k, box.dataset[k]); });
+    body.innerHTML = box.innerHTML;
+    var chan = "(function(){var n=0,w={};addEventListener('message',function(e){var d=e.data;if(e.source===parent&&d&&d.aiv==='said'&&w[d.n])w[d.n](d.ok)});" +
+      "window.aivChannel={host:'chat',ready:function(){parent.postMessage({aiv:'ready'},'*')}," +
+      "send:function(t){return new Promise(function(y,x){w[++n]=function(ok){ok?y():x()};parent.postMessage({aiv:'send',text:t,n:n},'*')})}}})();" +
+      "new ResizeObserver(function(){parent.postMessage({aiv:'size',h:Math.ceil(document.querySelector('.page').getBoundingClientRect().height)},'*')}).observe(document.querySelector('.page'));";
+    f.title = W[0];
+    f.allow = "clipboard-write";
+    f.style.cssText = "display:block;width:100%;height:600px;border:0;border-radius:12px";
+    addEventListener("message", function (e) {
+      var d = e.data;
+      if (e.source !== f.contentWindow || !d) return;
+      if (d.aiv === "size") f.style.height = d.h + "px";
+      if (d.aiv === "ready") line.remove();
+      function said(ok) { f.contentWindow.postMessage({ aiv: "said", n: d.n, ok: ok }, "*"); }
+      if (d.aiv === "send") Promise.race([new Promise(function (r) { r(sendPrompt(W[2] + "\\n" + d.text)); }), new Promise(function (r) { setTimeout(r, 3000); })]).then(function () { said(true); }, function () { said(false); });
+    });
+    f.onload = function () { setTimeout(function () { if (line.isConnected) { f.remove(); refuse("the page did not start"); } }, 2000); };
+    f.srcdoc = t.slice(0, t.indexOf("<body data-fp")).replace("__LANG__", box.dataset.lang).replace("__TITLE__", W[0]) +
+      body.outerHTML.replace("</body>", "") + "<script>" + chan + "</" + "script>" + t.slice(t.indexOf(cut));
+    box.replaceWith(f);
+  } catch (e) { refuse(e.message); }
+})();
+</script>"""
+
+
+class ChatWords(html.parser.HTMLParser):
+    """A page's markup as CHAT_LOADER's words() reads it: its texts, each element's tag name and attributes (sorted), its
+    end. names: every attribute name met."""
+    def __init__(self):
+        super().__init__()
+        self.said, self.names = [], set()
+
+    def handle_data(self, data):
+        self.said.append(data)
+
+    def handle_starttag(self, tag, attrs):
+        self.names.update(k for k, v in attrs)
+        self.said.append("<" + "|".join([tag] + sorted(k + "=" + CHAT_BLANK_RE.sub("_", v or "") for k, v in attrs)) + ">")
+        if tag in CHAT_VOID:
+            self.said.append("</>")
+
+    def handle_endtag(self, tag):
+        if tag not in CHAT_VOID:
+            self.said.append("</>")
+
+
+def chat_text(markup):
+    """-> (the text the sum is taken on, the sorted names of the markup's attributes)."""
+    p = ChatWords()
+    p.feed(markup)
+    p.close()
+    return CHAT_BLANK_RE.sub("", "".join(p.said)), sorted(p.names)
+
+
+def chat_sum(text):
+    """FNV-1a, 32 bits, over the text's UTF-16 units (JavaScript's charCodeAt). -> 8 hex digits."""
+    h, units = 2166136261, text.encode("utf-16-le")
+    for i in range(0, len(units), 2):
+        h = ((h ^ (units[i] | units[i + 1] << 8)) * 16777619) & 0xffffffff
+    return "%08x" % h
+
+
+def chat_from():
+    """-> the public address of this copy's page frame, or None: only a published copy holds its version (CHAT_VERSION)."""
+    try:
+        with open(os.path.join(HERE, CHAT_VERSION), encoding="utf-8") as f:
+            version = f.read().strip()
+    except (OSError, ValueError):
+        return None
+    return CHAT_FROM % version if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) else None
+
+
+def chat_page(page_html, source):
+    """-> the drawing's code, from the text of a built page.html and its frame's address."""
+    attrs, markup = re.search(r"<body( data-fp=[^>]*)>\n(.*?)\n<script>\n", page_html, re.S).groups()
+    markup = re.sub(r"<!--.*?-->\n?|<noscript>.*?</noscript>\n?", "", markup, flags=re.S)  # the frame's own: his texts are escaped
+    said = CHAT_WORDS[re.search(r' data-lang="(\w+)"', attrs).group(1)]
+    with open(TEMPLATE, "rb") as f:  # hashed as the public repository holds it: LF
+        digest = base64.b64encode(hashlib.sha384(f.read().replace(b"\r\n", b"\n")).digest()).decode("ascii")
+    identity = "".join(re.findall(r' data-(?:fp|seed|job|lang)="([^"]*)"', attrs))
+    text, names = chat_text(markup)
+    loader = (CHAT_LOADER.replace("@NAMES@", json.dumps(names)).replace("@WORDS@", json.dumps(said[:4], ensure_ascii=False))
+              .replace("@FROM@", source).replace("@HASH@", "sha384-" + digest))
+    return (f'<h2 class="sr-only">{said[0]}</h2>\n<p id="aiv-loading">{said[1]}</p>\n<p id="aiv-help">{said[4]}</p>\n'
+            f'<div id="aiv"{attrs} data-sum="{chat_sum(identity + text)}" hidden>\n{markup}\n</div>\n{loader}\n')
+
+
+def build_chat(folder):
+    """`build --chat`: `build`, then page.chat.html written beside the page when a chat can draw it. One line `chat: <path>` or
+    `not for the chat: <reason>` just before `page:`, which stays last; exit 1: no line, nothing
+    touched. Else an earlier one never stays."""
+    code, out = build(folder)
+    if code:
+        return code, out
+    target = os.path.join(os.path.dirname(out[-1][len("page: "):]), CHAT_NAME)
+    if os.path.isfile(target):
+        os.remove(target)
+    with open(out[-1][len("page: "):], encoding="utf-8") as f:
+        page_html = f.read()
+    pending, source, why = len([x for x in out if x.startswith(("note ", "jargon "))]), chat_from(), None
+    if pending:
+        why = f"{pending} note or jargon line{'s' if pending > 1 else ''} to fix first"
+    elif not source:
+        why = "this copy of the skill is not a published one"
+    elif re.search(r'<(?:img|video|audio|source|iframe)\b[^>]*(?:="data:| srcdoc=")', page_html[page_html.index("<body data-fp"):page_html.index("\n<script>\n")]):
+        why = "the page holds an image, a sound, a video or a web page"
+    else:
+        text = chat_page(page_html, source)
+        if len(text) > CHAT_CHARS:
+            why = f"the page is too long ({len(text)} characters, at most {CHAT_CHARS})"
+        else:
+            write_file(target, text.encode("utf-8"))
+    return 0, out[:-1] + [f"not for the chat: {why}" if why else f"chat: {target}", out[-1]]
+
+
 def criteria():
     """(Pass 67) The owner's page-or-chat values, read from CRITERIA beside this script (never the working
     directory) -> {key: whole number >= 1}. Anything else is a usage error naming the file and the key."""
@@ -2365,17 +2548,22 @@ def criteria():
 
 def to_answer(doc):
     """(Pass 75, 76) The questions still to answer, in id order: `Votre décision` empty, or holding no answer the page writes
-    (build's note: the page shows it open); a question whose `Dépend de Qnn=X` names a question decided otherwise cannot
+    (build's note: the page shows it open), or left at `pas clair` (D09); a question whose `Dépend de Qnn=X` names a question decided otherwise cannot
     apply (`read` takes its `sans objet`): left out. `route` counts them."""
     moot = moot_ids(doc)
-    return sorted((q for q in doc["questions"] if not q["seed"] and q["id"] not in moot), key=lambda q: number(q["id"]))
+    return sorted((q for q in doc["questions"] if not settled(q["seed"]) and q["id"] not in moot), key=lambda q: number(q["id"]))
+
+
+def settled(seed):
+    """(D09) Whether a question's written answer (answer_of()) decides it: any but `pas clair`."""
+    return bool(seed) and seed[0] != "flou"
 
 
 def moot_ids(doc):
     """The questions that cannot apply: their `Dépend de Qnn=X` names a question decided otherwise."""
     seed = {q["id"]: q["seed"] for q in doc["questions"]}
     return {q["id"] for q in doc["questions"]
-            if q["depends"] and seed[q["depends"][0]] and not dep_met(q["depends"], *seed[q["depends"][0]][:2])}
+            if q["depends"] and settled(seed[q["depends"][0]]) and not dep_met(q["depends"], *seed[q["depends"][0]][:2])}
 
 
 def correction_of(doc):
@@ -2666,7 +2854,7 @@ def confirm(folder, whole=None):
     skeleton = []
     for q in sorted(doc["questions"], key=lambda q: number(q["id"])):
         decided = q["seen"]["votre decision"]["value"]
-        if q["seed"]:
+        if q["seed"] and q["id"] not in todo:
             skeleton.append(f"{q['id']} : {decided}")
         elif q["id"] in todo:
             skeleton.append(f"{q['id']} : {t['answer']}")
@@ -3407,6 +3595,7 @@ def read_answers(text, doc):
     got = {"q": {}, "v": {}, "c": {}, "d": {}, "remark": None, "validated": None, "ident": None, "refused": set()}
     fails, where, refused = [], {}, got["refused"]
     lines = [raw.rstrip() for raw in LINE_RE.split(unicodedata.normalize("NFC", text))]
+    from_page = any(s.startswith(IDENT_WORD) for s in lines)
     end = max([n for n, s in enumerate(lines, 1) if s] or [0])
     # the last answer line: (O22) a `chat-id` line is an identity line as a `page-id` one is
     last = max([n for n, s in enumerate(lines, 1) if s and not s.startswith((IDENT_WORD, "chat-id"))] or [0])
@@ -3534,10 +3723,18 @@ def read_answers(text, doc):
             elif default and default.group(1) == q["advice"]:
                 answer.update(kind="default", letter=q["advice"])
             elif default:
-                fail(n, f"`{lv.default} {default.group(1)}`, but " + (
-                    f"the advice of {iid} is {q['advice']} - expected `{lv.default} {q['advice']}`" if q["advice"] else
-                    f"{iid} has no advice (`{fv.shown['mon conseil']}{fv.colon}{fv.none}`) - expected a choice, "
-                    f"`{lv.other}` or `{lv.unclear}`"))
+                # (audit 2026-12-23, S5) the advice moved since: a chat reply restating the decision the file holds stands,
+                # as answer_of() reads it, the letter alone; a refusal never proposes another letter than the line's
+                his, held = default.group(1), fv.default_re.match(unicodedata.normalize("NFC", q["seen"]["votre decision"]["value"]))
+                known = all(x in q["letters"] for x in his.split(", "))
+                if known and held and held.group(1) == his and not from_page:
+                    answer.update(kind="letter", letter=his)
+                else:
+                    fail(n, f"`{lv.default} {his}`, but " + (
+                        f"{iid} has no advice (`{fv.shown['mon conseil']}{fv.colon}{fv.none}`) - expected a choice, "
+                        f"`{lv.other}` or `{lv.unclear}`" if not q["advice"] else
+                        f"the advice of {iid} is {q['advice']} - expected `{iid} : {his}` if that is his choice" if known else
+                        f"{iid} has no choice {his} - expected one of {', '.join(q['letters'])}"))
             elif other:
                 answer.update(kind="autre" if other.group(1) == lv.other else "flou", words=other.group(2) or "")
             elif moot and dep and moot.groups() == dep[:2]:
@@ -3636,9 +3833,13 @@ def with_value(raw, value):
     return raw[:start + label.start(2)].rstrip() + (" " + value if value else "")
 
 
-def with_ruling(raw, value):
-    """A register row, its last cell (Ruling) replaced. A row of one cell is left alone."""
+def with_ruling(raw, value, col=None):
+    """A register row, its last cell (Ruling) replaced. A row of one cell is left alone. (D05) `col`: the place of `Ruling`
+    when the header names a column after it: that cell is replaced, what stands after it is kept."""
     row = raw.rstrip()
+    bars = [m.start() for m in CELL_RE.finditer(row)]
+    if col is not None and len(bars) > col + 1:
+        return row[:bars[col] + 1] + " " + value + " " + row[bars[col + 1]:]
     closed = row.endswith("|")
     body = row[:-1] if closed else row
     cut = body.rfind("|")
@@ -3657,17 +3858,23 @@ def write_back(text, doc, got):
     lines, ends = parts[0::2], parts[1::2] + [""]
     nl = ends[0] or "\n"
     change, drop, add = {}, set(), {}  # line number -> new text; numbers removed; number -> lines added after it
+
+    def fill(field, value):
+        """(D04) A label's value replaced whole: the lines it ran on to go with it, or they would read as the new value's."""
+        change[field["line"]] = with_value(lines[field["line"] - 1], value)
+        drop.update(range(field["line"] + 1, field.get("end", field["line"]) + 1))
+
     for q in doc["questions"]:
         a, field = got["q"].get(q["id"]), q["seen"]["votre decision"]
-        change[field["line"]] = with_value(lines[field["line"] - 1], a["rhs"] if a else "")
+        fill(field, a["rhs"] if a else "")
         earlier = q["seen"].get("votre reponse precedente")
         if a and earlier and earlier["value"]:
             # reopened, now answered: the earlier answer is emptied (the line stays), or the file
             # would hold both labels filled, which build refuses (grammar § 5, rule 13)
-            change[earlier["line"]] = with_value(lines[earlier["line"] - 1], "")
+            fill(earlier, "")
     for v in doc["items"]:  # the verdict as pasted; emptied when the text has no line for the item (grammar § 9)
         a, field = got["v"].get(v["id"]), v["seen"]["votre verdict"]
-        change[field["line"]] = with_value(lines[field["line"] - 1], a["rhs"] if a else "")
+        fill(field, a["rhs"] if a else "")
         # under a verdict, the item's own fingerprint on a line of its own (Pass 21, audit A-001: `build` takes the verdict
         # only while the item is the same); the verdict line itself is left whole (a caller reads it so)
         drop.update(f["line"] for f in v["fields"] if key(f["label"]) == voc.mark_key)
@@ -3678,7 +3885,7 @@ def write_back(text, doc, got):
     rulings.update({d["id"]: "open" if d["id"] in got["d"] else "kept" for d in doc["decisions"]})
     for rid, n in doc["rows"]:
         if rid in rulings:
-            change[n] = with_ruling(lines[n - 1], rulings[rid])
+            change[n] = with_ruling(lines[n - 1], rulings[rid], doc["ruling_col"])
     for d in doc["decisions"]:
         n = d["line"]
         while n < len(lines) and voc.own_answer_re.match(lines[n]):  # lines[n] is line n + 1
@@ -3687,8 +3894,9 @@ def write_back(text, doc, got):
         if d["id"] in got["d"]:
             add[d["line"]] = ["  " + voc.own_answer + " " + got["d"][d["id"]]["rhs"]]
     top = doc["title_line"] or 0  # the line after the title; line 1 when there is no title
-    if top < len(lines) and voc.stamp_re.match(lines[top].rstrip()):
-        drop.add(top + 1)
+    for at in {0, top}:  # (D01) line 1 too: a title written since below the line an earlier read left there
+        if at < len(lines) and voc.stamp_re.match(lines[at].rstrip()):
+            drop.add(at + 1)
     if got["validated"]:
         add.setdefault(top, []).insert(0, voc.stamp + " " + got["validated"])
     out = [[s, nl] for s in add.get(0, [])]
@@ -3745,13 +3953,15 @@ def keep_seen(base, doc):
             pass
 
 
-def read(folder, ident=None):
+def read(folder, ident=None, same_page=False):
     """The `read --paste` command. -> (exit code, lines to print). Everything is judged before
     anything is written: a refusal leaves questions.md byte for byte as it was. `ident` (from read_db): the version of
     the page the documents answer; otherwise the text's `page-id` line (Pass 53). A text answering another version is
     refused whole unless reading it changes nothing (the same answers read again); a text with no `page-id` line is a
     draft: its VALIDÉ is left out, one `draft:` line says why. (Pass 80) A text or documents naming another job than this
-    folder's validation.id are refused whole, one line; naming none beside a validation.id: another version."""
+    folder's validation.id are refused whole, one line; naming none beside a validation.id: another version. (audit
+    2026-12-23, S3) One case has its own line: a text copied from a page of these very questions, in a folder never read (built
+    again, or its validation.id lost); `same_page` (his word that he answered that page) then takes it, no other text."""
     path, text = read_questions(folder)
     if inside_skill(folder):
         raise UsageError(f"'{folder}' is inside the skill's own folder, where read must write nothing - "
@@ -3786,7 +3996,17 @@ def read(folder, ident=None):
     carried = (ident or got["ident"] or {}).get("jobs") or set()
     job = (job_of(base) or (None,))[0]
     other = sorted(j for j in carried if j is not None and j != job)
-    if other:
+    his = got["ident"] if ident is None and (got["ident"] or {}).get("via") == "page" else None
+    earlier = ((job_of(base) or (None, None, None))[2] or (None,))[0]  # validation.id names it another validation (T23): never a twin
+    # with his word (same_page), a folder read since is told the ordinary version lines below: nothing of his can change there
+    twin = (bool(other and his) and earlier not in other and (same_page or not identity(doc)["seed"])
+            and not version_gaps(dict(his, jobs=set(), **({"seeds": set()} if same_page else {})), doc))
+    if twin and not same_page:
+        return 1, [f"FAIL: this text answers the same questions, copied from a page built under another {JOB_NAME} (job "
+                   f"{', '.join(other)}; this folder's job: {job or 'none'}): this folder may have been built again, or its {JOB_NAME} "
+                   f"lost - {path} is unchanged; ask him in one line whether the page he answered is « {doc['title'] or os.path.basename(base)} », "
+                   f"for this very subject; on his yes, the same command with --same-page takes this text; on his no, never"]
+    if other and not twin:
         return 1, [(f"FAIL: these documents were written by another validation page (job {', '.join(other)}; this "
                     f"folder's job: {job or 'none'}) - {path} is unchanged; export the artifact of this folder's own page "
                     f"(publish the page built here, if not)") if ident is not None else
@@ -3825,7 +4045,7 @@ def read(folder, ident=None):
                   for vid in c["skip"] if vid not in got["v"]] + [
                   f"FAIL {FILE_NAME}:{items[e['id']]['seen']['votre verdict']['line']}: {e['id']} was shown in the chat and "
                   f"{ANSWERS_NAME} holds no line for it - expected his yes or no" for e in c["elements"] if e["id"] not in got["v"]]
-        lost = [q for q in doc["questions"] if q["seed"] and q["id"] not in got["q"] and q["id"] not in got["refused"]]
+        lost = [q for q in doc["questions"] if settled(q["seed"]) and q["id"] not in got["q"] and q["id"] not in got["refused"]]
         open_q = [q for q in to_answer(doc) if q["id"] not in got["q"] and q["id"] not in got["refused"]]
         absent += [f"FAIL {FILE_NAME}:{q['seen']['votre decision']['line']}: {q['id']} is still to answer and {ANSWERS_NAME} "
                    f"holds no line for it - expected his answer" for q in open_q]
@@ -3865,13 +4085,20 @@ def read(folder, ident=None):
     # A-F2) named in the same output as the text's own refused lines, never only once those are fixed; a question whose
     # line is refused is not left out
     lost = [q for q in doc["questions"] if q["seed"] and q["id"] not in got["q"] and q["id"] not in got["refused"]] if chat else []
+    # (audit 2026-12-23, S6) an unticked own decision too: left out, it would be ticked again and his words erased
+    off = [d for d in doc["decisions"] if d["answer"] is not None and VOCAB[doc.get("lang", "fr")].off_re.match(d["answer"])
+           and not re.search(rf"(?m)^{d['id']}[^0-9]", pasted)] if chat else []
     told = [f"FAIL {ANSWERS_NAME}:{line}: {message}" for line, message in sorted(refused)] + [
         f"FAIL {FILE_NAME}:{q['seen']['votre decision']['line']}: {q['id']} is decided and {ANSWERS_NAME} holds no line for "
         f"it - a text with no {IDENT_WORD} line would empty it: expected `{q['id']} : {q['seen']['votre decision']['value']}` "
-        f"(or his new answer)" for q in lost]
+        f"(or his new answer)" for q in lost] + [
+        f"FAIL {FILE_NAME}:{d['answer_line']}: {d['id']} is unticked and {ANSWERS_NAME} holds no line for it - a text with no "
+        f"{IDENT_WORD} line would tick it again: expected `{d['id']} : {d['answer']}` (he said since that he accepts it: remove "
+        f"this line of {FILE_NAME} first)" for d in off]
+    left = " and ".join([f"{len(lost)} decided question(s)"] * bool(lost) + [f"{len(off)} own decision(s) he unticked"] * bool(off))
     if refused:
         return 1, told + [
-            f"FAIL: {len(refused)} line(s) of {answers} refused" + (f", {len(lost)} decided question(s) left out" if lost else "")
+            f"FAIL: {len(refused)} line(s) of {answers} refused" + (f", {left} left out" if left else "")
             + f" - {path} is unchanged; "
             + (f"a text with no {IDENT_WORD} line (a chat reply): correct or add the lines named above, but an answer of his "
                f"that names no choice is asked back in one line, never chosen for him; never ask him for a copy"
@@ -3880,10 +4107,11 @@ def read(folder, ident=None):
                "printed, the chat-id line last, or run `confirm` again and show him the new message"
                if any(s.startswith(CHAT_WORD) for s in LINE_RE.split(unicodedata.normalize("NFC", pasted))) else
                "expected the text exactly as the page copied it: save the owner's paste again, or ask him to copy it again")]
-    if lost:
+    if left:
         return 1, told + [
-            f"FAIL: {len(lost)} decided question(s) left out of {answers} - {path} is unchanged; a text with no "
-            f"{IDENT_WORD} line (a chat reply) restates every decided question of {FILE_NAME} as written, or gives his new answer"]
+            f"FAIL: {left} left out of {answers} - {path} is unchanged; a text with no "
+            f"{IDENT_WORD} line (a chat reply) restates every decided question of {FILE_NAME} as written, or gives his new answer"
+            + ("; every own decision he unticked too" if off else "")]
     ident = ident or got["ident"]
     if ident is None:  # a page built before Pass 53: its answers name no version, never read as an approval
         # (audit 14 F4) in a folder holding an item such a text is refused above: `held` is kept for a text that reaches here
@@ -3902,13 +4130,16 @@ def read(folder, ident=None):
         # (Codex F1) a question his new answer makes apply: answered in the chat, or on the page for an irreversible choice
         was_moot, (_, _, after) = moot_ids(doc), lint(new, base)
         line_of_q = {q["id"]: q["seen"]["votre decision"]["line"] for q in doc["questions"]}
-        newly = [q for q in after["doc"]["questions"] if q["id"] in was_moot and q["id"] not in moot_ids(after["doc"])]
+        # only an answer makes one apply: a parent he left `pas clair` decides nothing yet
+        said_now = {q["id"]: settled(q["seed"]) for q in after["doc"]["questions"]}
+        newly = [q for q in after["doc"]["questions"] if q["id"] in was_moot and q["id"] not in moot_ids(after["doc"])
+                 and said_now[q["depends"][0]]]
         told = [f"FAIL {FILE_NAME}:{line_of_q[q['id']]}: {q['id']} now applies (his answer to {q['depends'][0]}) and holds a "
                 f"choice tagged {VOCAB[doc.get('lang', 'fr')].irreversible_word} - build the page (§ 4): such a choice is "
                 f"never confirmed in the chat" for q in newly if any(f["irreversible"] for f in q["choices"])]
         told += [f"FAIL {FILE_NAME}:{line_of_q[q['id']]}: {q['id']} now applies (his answer to {q['depends'][0]}) and "
                  f"{ANSWERS_NAME} holds no answer for it - ask it in the chat (grammar § 3), then add its line"
-                 for q in to_answer(after["doc"]) if q in newly or q["id"] in was_moot]
+                 for q in to_answer(after["doc"]) if q in newly]
         if told:
             return 1, told + [f"FAIL: a chat confirmation refused - {path} is unchanged"]
     gaps = version_gaps(ident, doc, job) if ident is not None else []
@@ -3951,6 +4182,8 @@ def export_entries(export):
     """The documents of <folder>/answers -> [(shown name, the document, None) or (shown name, None, why refused)]."""
     entries = []
     for name in sorted(os.listdir(export)):
+        if name.startswith(".") or name.casefold() in ("desktop.ini", "thumbs.db"):
+            continue  # (D08) what a computer adds to a folder by itself (macOS, Windows), no document
         shown = f"{EXPORT_DIR}/{name}"
         full = os.path.join(export, name)
         if not name.endswith(".json") or not os.path.isfile(full):
@@ -4332,6 +4565,8 @@ def main():
     b.add_argument("folder", help=f"the folder that holds {FILE_NAME}")
     b.add_argument("--open", action="store_true", help=f"then open {PAGE_NAME} in the computer's browser, only when no "
                                                        f"note and no jargon line was printed")
+    b.add_argument("--chat", action="store_true", help=f"also write {CHAT_NAME}, the page's code for a chat that draws HTML itself "
+                                                       f"(Claude), or say why not; never with --open")
     r = sub.add_parser("read", help=f"lint <folder>/{FILE_NAME}, read the owner's answers, write them "
                                     f"into {FILE_NAME}, print the contract")
     feed = r.add_mutually_exclusive_group(required=True)
@@ -4346,6 +4581,8 @@ def main():
     feed.add_argument("--window", metavar="FOLDER",
                       help=f"the folder that holds {FILE_NAME}; takes the copied text the window saved there "
                            f"({WINDOW_ANSWERS_NAME}) as {ANSWERS_NAME}, once, then reads it as --paste does")
+    r.add_argument("--same-page", action="store_true", help="with --paste, after the refusal that names this flag and his yes: takes the text of a "
+                                                            "page of these very questions built under another validation.id; no other text")
     r.add_argument("--stamp", metavar="LINE", help="with --clipboard or --window: his message's VALIDÉ (VALIDATED) line, or none; another one there "
                                                    "refuses the text")
     a = p.parse_args()
@@ -4353,18 +4590,24 @@ def main():
     if a.selftest:
         test = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_validation.py")
         if not os.path.isfile(test):
-            p.error(f"self-test file missing - expected {test}")
+            print("no self-test to run here: it stays with the skill's author, the skill is complete without it", file=sys.stderr)
+            sys.exit(2)
         sys.exit(subprocess.call([sys.executable, "-B", test]))
     if a.command not in ("route", "build", "read", "confirm"):
         p.error("nothing to do - expected: build <folder>, route <folder>, confirm <folder>, read --paste <folder>, "
                 "read --db <folder>, or --selftest")
     try:
-        # (Pass 69) `read`'s folder made absolute once, before anything reads it: `read --paste .` lists the folder itself
-        folder = os.path.abspath(a.paste or a.db or a.clipboard or a.window) if a.command == "read" else a.folder
+        # (Pass 69) the folder made absolute once, before anything reads it: `read --paste .` lists the folder itself, and
+        # (D10) the path printed opens from any directory
+        folder = os.path.abspath(a.paste or a.db or a.clipboard or a.window) if a.command == "read" else a.folder and os.path.abspath(a.folder)
         if a.command == "read" and a.stamp is not None and not (a.clipboard or a.window):
             raise UsageError("--stamp goes with --clipboard or --window only")
-        code, out = (route(folder) if a.command == "route" else (build_open if a.open else build)(folder) if a.command == "build"
-                     else confirm(folder, a.whole) if a.command == "confirm" else read(folder) if a.paste
+        if a.command == "read" and a.same_page and not a.paste:
+            raise UsageError("--same-page goes with --paste only")
+        if a.command == "build" and a.open and a.chat:
+            raise UsageError("--chat or --open, never both: the answers given in one copy of the page are missing from the other")
+        code, out = (route(folder) if a.command == "route" else (build_open if a.open else build_chat if a.chat else build)(folder) if a.command == "build"
+                     else confirm(folder, a.whole) if a.command == "confirm" else read(folder, same_page=a.same_page) if a.paste
                      else read_clipboard(folder, stamp=a.stamp) if a.clipboard else read_window(folder, stamp=a.stamp) if a.window else read_db(folder))
     except UsageError as ex:
         p.error(str(ex))

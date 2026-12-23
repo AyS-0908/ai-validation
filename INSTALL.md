@@ -8,8 +8,9 @@ The user pasted one sentence and is not a technical person. Follow the part of t
 - Node.js 20 or later: `node --version`. In Antigravity a missing Node.js is no problem: the app has its own.
 - ChatGPT desktop app only, Git: `git --version`.
 - One is missing → say which one and what it is for (Python prepares the page; Node.js shows it in the chat; Git downloads the plugin), and ask for a yes. After the yes:
-  - Windows: `winget install -e --id Python.Python.3.14`, `winget install -e --id OpenJS.NodeJS.LTS`, `winget install -e --id Git.Git`. A program just installed is seen only after the app is closed and opened again: ask the user to do it, then to paste the same sentence.
-  - macOS: give the user the official page, https://www.python.org/downloads/, https://nodejs.org/ or https://git-scm.com/, and wait until the installer is finished.
+  - Windows: `winget install -e --id Python.Python.3.14`, `winget install -e --id OpenJS.NodeJS.LTS`, `winget install -e --id Git.Git`.
+  - macOS, Python and Node.js: give the user the official page, https://www.python.org/downloads/ or https://nodejs.org/. Git: `xcode-select --install`; the user clicks « Install » in the window that opens. Wait until the installer is finished.
+  - Then, on Windows and on macOS: a program just installed is seen only after the app is closed and opened again: ask the user to do it, then to paste the same sentence.
 - Refused, or the computer blocks it (a company's rules) → never work around it. No Python: stop, the plugin cannot work. No Node.js: go on, the page will open in the browser.
 
 ## 2. ChatGPT desktop app (Codex)
@@ -40,12 +41,14 @@ Say that the plugin is installed, that the app must be closed completely and ope
 
 ## Claude
 
-The user does it in the app, no command: « Plugins », « Add », « Add marketplace », the address https://github.com/AyS-0908/ai-validation, then « Add » on the plugin. No window in Claude: the AI gives a link to the page, which opens on Claude.
+The user does it in the app, no command: « Plugins », « Add », « Add marketplace », the address https://github.com/AyS-0908/ai-validation, then « Add » on the plugin. On a computer, Python 3 must be there (part 1); nothing else to install. The page shows inside the chat, or by a link when it is long, holds pictures, or on a phone.
 
 ## Update
 
+In every app, once updated: tell the user to start a new conversation; one that was already open keeps the earlier version.
+
 - Claude: by itself when « Sync automatically » is on for this marketplace; else « Check for updates ».
-- ChatGPT desktop app: `codex plugin marketplace upgrade ai-validation`, then `codex plugin add ai-validation@ai-validation`, then close and reopen the app.
+- ChatGPT desktop app: `codex plugin marketplace upgrade ai-validation`, then `codex plugin add ai-validation@ai-validation`, then close and reopen the app. The second command ends on « Access is denied » (« Accès refusé », os error 5) → the open app holds the old version: ask the user to close the app completely, to run that one command in a terminal (give it ready to copy), then to open the app again.
 - Antigravity: the command of part 3 again, then close and reopen the app.
 
 ## Remove

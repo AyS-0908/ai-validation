@@ -11,11 +11,11 @@ Read when the owner asks to install or remove the window in a chat app, or when 
 
 ## Hosts
 
-- Claude Desktop (checked in its Code tab, the program set in its settings file): shows the window; « Valider » (“Validate”) sends the message, or leaves it in the chat's box: then he presses Enter (both seen, 2026-12-22). Its Cowork shows the window too (the page it left empty there: corrected 2026-12-22, not seen again since `[ASSUMED]`). A plugin installed in his Claude account shows none in the desktop app (a Claude defect, https://github.com/anthropics/claude-code/issues/115208, 2026-12-22): his browser.
+- Claude Desktop (checked in its Code tab, the program set in its settings file): shows the window; « Valider » (“Validate”) sends the message, or leaves it in the chat's box: then he presses Enter (both seen, 2026-12-22). Its Cowork shows the window too (the page it left empty there: corrected 2026-12-22, not seen again since `[ASSUMED]`). A plugin installed in his Claude account shows none in the desktop app (a Claude defect, https://github.com/anthropics/claude-code/issues/115208, 2026-12-22): the tool is then not listed, `SKILL.md` § 4's next rows (the page drawn in the chat, the artifact).
 - Antigravity App 2.37.0: shows it and sends the message by itself; a card at most 800 px high.
 - ChatGPT desktop app (Codex) 26.1123 (`codex-cli` 0.172.0, `enable_mcp_apps` left off): shows it and sends the message by itself (checked 2026-12-03).
 - No window: terminals (Codex CLI, `agy`, Claude Code in a terminal). No program of the PC at all: ChatGPT web, the Gemini app.
-- Limits he meets: a message the app holds over 60 s comes by your context (he writes « fait », or “done”); the window may not keep his answers, so he validates before leaving the conversation (the page says so); an image, video, sound or web page of several MB has not yet been carried by a real app.
+- Limits he meets: a message the app holds over 60 s comes by your context (he writes « fait », or “done”); the window may not keep his answers, so he validates before leaving the conversation (a line at the page's top says so); an image, video, sound or web page of several MB has not yet been carried by a real app.
 
 ## Install, per app
 

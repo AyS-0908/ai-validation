@@ -11,10 +11,11 @@ Read when `SKILL.md` § 4 sends you here: your app's own way to open the page an
 
 ## Handing his answers back
 
-Tell him the one gesture of the place in use, never the three:
+Tell him the one gesture of the place in use, never the others:
 
 - His browser: `SKILL.md` § 4 step 3.
 - A window (`references/window.md`): « Valider » sends the answers (Claude Desktop: when they wait in the chat's box, he presses Enter); nothing arrives → he clicks the copy button and pastes.
+- A drawing in the Claude chat (`references/claude-chat.md`): « Valider » puts his answers in his message box, he presses Send.
 - A Claude artifact (`references/claude-artifact.md`): « fait » suffices.
 
 An English page: “Validate”, “Copy your answers”, “See the text the AI will read” (every label: `references/page.md`'s table); he writes “done” where this file says « fait ».

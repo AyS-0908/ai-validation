@@ -18,19 +18,19 @@ The page is written in French for a French reader, in English for anyone else.
 
 > Install the ai-validation plugin from https://github.com/AyS-0908/ai-validation by following its INSTALL.md file.
 
-Unless you changed its settings, the app asks for your permission before each command. Close and reopen it once the plugin is installed.
+Unless you changed its settings, the app asks for your permission before each command. Close and reopen it once the plugin is installed. After an update, start a new conversation: one that was already open keeps the earlier version.
 
 ## Use it
 
 Say « validation page » in a chat, or let the AI propose the page when it has many questions for you.
 
-- Claude: the AI gives you a link; click it, the page opens on Claude, visible to you alone. Answer, press « Validate », then write « done ».
+- Claude: the page shows inside the chat (folded: click to open it). Answer, press « Validate »: your answers land in your message box, press Send. Nothing shows, it stays on « Loading the page… », or you are on a phone? Write « link ». For a long page, or one with pictures, the AI gives you that link by itself: the page opens on Claude, visible to you alone; press « Validate », then write « done ».
 - ChatGPT desktop app and Antigravity: the page opens in a window of the chat. Press « Validate »: your answers reach the AI by themselves.
 - No window? The page opens in your browser. Press « Validate », then paste your answers in the chat.
 
 ## Where your answers go
 
-- Claude: the page and your answers are saved in your own Claude account, private.
+- Claude: the page and your answers stay in your conversation and in the `validation` folder of your project; a page opened by its link is saved in your own Claude account, private. To show the page in the chat, its look (never your questions nor your answers) is loaded from a public address, jsDelivr.
 - ChatGPT desktop app, Antigravity and your browser: the page and your answers stay on your computer, in a `validation` folder of your project. The AI you use reads them, as it reads anything you write to it.
 
 When you write « done » after answering in your browser, the AI reads your clipboard to find your answers there; it uses nothing else from it.

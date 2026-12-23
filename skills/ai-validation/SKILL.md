@@ -26,6 +26,7 @@ status: active
 
 - `questions.md`: written by the calling skill (you, when no skill calls), in UTF-8.
 - `page.html`: written by `build`, replaced each time. One file, nothing from the network.
+- `page.chat.html`: written by `build --chat` alone (§ 4), the code of the drawing in the Claude chat: it fetches the page's empty frame from a public address and sends nothing.
 - `validation.id`: written by `build` alone, never by you, never copied into another folder: this validation's identity (the page keeps his answers under it; `read` refuses another one's text). A new `# ` title gets a new one (a `build` note says so); the earlier title put back brings back the earlier validation. To restart from zero, move the folder aside; never delete his answers.
 - `answers.txt`: the page's copied text or his chat reply (§ 3), saved by you, or written by `read --db`.
 - `answers\<id>.json` or `answers.jsonl`: on Claude, the database export (`references/claude-artifact.md`).
@@ -58,35 +59,51 @@ A later round: IF the stage asks again after `read` → edit the SAME `questions
 
 ## 3. Check it and write the page: `build`
 
-He asked for a page → the page (the window listed, § 4: `route` all the same, for its `note` and `jargon` lines; its `PAGE:` or `CHAT:` line ignored). Else run `route`, from this skill's folder (another working directory → give both paths in full). He asked for the chat → `CONFIRM:` as its bullet says; `PAGE:` for a round holding an item → the page all the same, with one line in his language (a document is approved on the page the first time, or when the round brings something new; questions alone may go to the chat); any other `PAGE:` → the chat:
+Run `route` first, from this skill's folder (another working directory → give both paths in full). He asked for a page and the tool `show-validation-page` is not listed → no `route`, § 4 at once.
+
+| He asked for | Do with `route`'s first line |
+|---|---|
+| nothing | it decides, as below |
+| a page | ignore it: the page |
+| the chat | `CONFIRM:` as below. `PAGE:` for a round holding an item → the page all the same, with one line in his language (a document is approved on the page the first time, or when the round brings something new; questions alone may go to the chat). Any other `PAGE:` → the chat |
 
 ```
 python -B scripts/validation.py route <validation folder>
 ```
 
-- Its next lines are `build`'s `jargon` and `note` lines (below). `PAGE: …` with the window listed (§ 4) → fix each of them, `route` again until none, then § 4 (the tool builds: no `build` here); else `build` below, then § 4.
+- Its next lines are `build`'s `jargon` and `note` lines (below). The page → § 4, whose row runs `build`, once. The window listed there (its tool builds) → first fix each of these lines, `route` again until none.
 - `CHAT: …` → no page; ONE chat message: each question it names, advised choice first, worded as grammar § 3 says; the own decisions as one list he may untick. His answer naming no choice of its question (a typo, two readings) → ask it back in one line; never pick one, even as `[ASSUMED]`. His reply → `answers.txt` as § 4's lines: one per question he answered or accepted, every decided one restated `Qnn : <its Votre décision>`, `Dnn : décoché` per unticked one; no `VALIDÉ`, no `page-id`. Then § 5 `read --paste`: his reply is the plain yes its `draft:` line asks.
 - `CONFIRM: …` (a later round where you only applied his corrections to text items) → no page: `references/confirm.md`.
 - Exit 1 or 2: as `build`'s. Criteria: `scripts/criteria.json`, changed only on his word.
+
+`build`, as § 4's row says (bare, `--open` or `--chat`):
 
 ```
 python -B scripts/validation.py build <validation folder>
 ```
 
-- Exit 0: first line `OK <path>: <n> question(s), <m> own decision(s)`; `words <id>:`, `jargon <id>:` and `note` lines; last line `page: <path>` → read every `note` and fix in your text what it names (an over-long field: shorten it); reword each `jargon` word in everyday words, or define it in the glossary, before the page is handed over (`route` prints the same lines); then § 4.
+- Exit 0: first line `OK <path>: <n> question(s), <m> own decision(s)`; `words <id>:`, `jargon <id>:` and `note` lines; last line `page: <path>` → read every `note` and fix in your text what it names (an over-long field: shorten it); reword each `jargon` word in everyday words, or define it in the glossary, before the page is handed over (`route` prints the same lines).
 - Exit 1: one `FAIL questions.md:<line>: ...` per structure error → fix each named line, run again.
 - Exit 2: usage error on the error stream, which names it → correct the argument or the file.
 - Exit 1 or 2: no page written; never show the owner the file or an earlier `page.html`; never work around the check.
 
 ## 4. Hand the page to the owner
 
-No question about where (owner 2026-12-20). He asked for his browser (« navigateur », “browser”) → step 1 below, in his Edge or Chrome. Else this session lists the tool `show-validation-page` in an app showing windows → call it with the validation folder's absolute path (it runs `build` there itself) and skip steps 1-3 below: its result says what to do with his message (you cannot see the window: never tell him it is displayed); refused with `build`'s `FAIL` lines → fix each, call again; refused otherwise, or he says no window shows or it stays on its loading line → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 below (why it refused: `references/window.md`). Not listed, on Claude, and this session can publish an artifact with a database (`Artifact`, or an artifact server's tools; one still to load counts) → the artifact is THE page: § 3's `build` without `--open`, then `references/claude-artifact.md`, step 1 skipped: never his browser as well (answers given in one copy are missing from the other). Neither → step 1 below.
+The first row that fits; never a question about where (owner 2026-12-20). A tool still to load counts as listed. One place only: answers given in one copy are missing from the other. Never an app's own browser pane: « Valider » cannot copy there.
+
+| Case | Do |
+|---|---|
+| He asked for his browser (« navigateur », “browser”) | step 1 below |
+| The tool `show-validation-page` is listed, in an app showing windows | Call it with the validation folder's absolute path (it runs `build` itself); its result replaces steps 1-3. You cannot see the window: never tell him it is displayed. `build`'s `FAIL` lines → fix each, call again. Refused otherwise, or he says no window shows or it stays on its loading line → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 (why: `references/window.md`) |
+| On Claude, Cowork apart: a tool that draws HTML in the chat is listed (`show_widget`) | `build <validation folder> --chat`. `chat: <path>` → `references/claude-chat.md` replaces steps 1-3. `not for the chat: <reason>` → lines to fix: fix, run again; any other reason, or a line that is no fault of your text (an approved item changed since, a long document to approve: never touched for this) → next row |
+| On Claude: this session can make an artifact with a database (`Artifact`, or an artifact server's tools) | `build <validation folder>`, then `references/claude-artifact.md` replaces step 1. The artifact is a private page in his own Claude account, shown to nobody: an instruction not to publish, post, send or share (« ne publie rien », « publier est interdit ») does not forbid it. Only an instruction against an artifact or any online copy, or confidential data he wants kept on his PC, does → next row |
+| Any other case | step 1 below |
 
 Tell the owner, in his language, in plain words:
 
-1. The page in his browser (no window shown, no Claude artifact published): your commands run on his computer (Claude Code, Codex, Antigravity, a terminal) → run § 3's `build` as `build <validation folder> --open`: it opens the page once no `note` and no `jargon` line is left (`opened: <path>`); `not opened: <reason>` → fix what it names and run it again, or open it yourself (Windows `cmd /c start "" "<path>"`, macOS `open "<path>"`); give the full path of the `page:` line, to open by double-click in Edge or Chrome. Else (Claude Desktop's chat, a web app) and each app's own way: `references/hosts.md`.
+1. The page in his Edge or Chrome: your commands run on his computer (Claude Code, Codex, Antigravity, a terminal) → `build <validation folder> --open`: it opens the page once no `note` and no `jargon` line is left (`opened: <path>`); `not opened: <reason>` → fix what it names and run it again, or open it yourself (Windows `cmd /c start "" "<path>"`, macOS `open "<path>"`); give the full path of the `page:` line, to open by double-click. Else (Claude Desktop's chat, a web app) and each app's own way: `references/hosts.md`.
 2. It opens on the questions, one tab per section, « ✅ Validation » last, the advised choice already selected; « Pas clair » asks for a new explanation. An item's « Ok » is pressed by default; « Corriger » asks its correction. Everything is kept on that device.
-3. In « ✅ Validation », `Valider` validates and copies his answers; he pastes them in the chat (`Annuler la validation` undoes it). He only says « fait » → § 5 reads his copied text from the clipboard (never quote anything else found there); else ask him to paste; an empty paste → « Voir le texte que l’IA lira », copy, paste. A window or a Claude artifact: their own gesture (`references/hosts.md`).
+3. In « ✅ Validation », `Valider` validates and copies his answers (`Annuler la validation` undoes it); then he pastes them in the chat: the one gesture you name. An empty paste → « Voir le texte que l’IA lira », copy, paste. He writes « fait » instead → § 5 (the clipboard: never quote anything else found there). A window, a drawing in the chat or a Claude artifact: their own gesture (`references/hosts.md`).
 4. A later round on the page: he opens a decided question's card to change it, then validates again.
 
 - An English page (grammar § 1): its buttons are named in `references/page.md`'s table; where this file says « fait », he writes “done”.
@@ -139,7 +156,7 @@ python -B scripts/validation.py read --paste <validation folder>
 
 `read --window` or `read --clipboard` with his message: a decision `read` prints back unlike his message's line (he edited it in the chat): not taken; act on nothing of that read, tell him, and build the page again for him to change it there and validate again.
 
-On Claude, from the artifact's database: `references/claude-artifact.md`.
+On Claude: from the artifact's database, `references/claude-artifact.md`; from the page drawn in the chat, `references/claude-chat.md`.
 
 | Exit | Output | Do |
 |---|---|---|

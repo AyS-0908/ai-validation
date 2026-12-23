@@ -34482,6 +34482,11 @@ function j(B, Q, F, V) {
 function G(B, Q, F, V, q) {
   return B.registerResource(Q, F, { mimeType: L, ...V }, q);
 }
+var W = "io.modelcontextprotocol/ui";
+function H(B) {
+  if (!B) return;
+  return B.extensions?.[W];
+}
 
 // <stdin>
 var HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -34528,10 +34533,10 @@ var WORDS = {
     noHost: "connection to the host failed: {why}"
   }
 };
-function speak(W) {
-  window.__aivWords = W;
+function speak(W2) {
+  window.__aivWords = W2;
   window.__aivSay = function(lang) {
-    var w = W[lang], l = document.getElementById("aiv-loading");
+    var w = W2[lang], l = document.getElementById("aiv-loading");
     window.__aivLang = lang;
     document.documentElement.lang = lang;
     document.title = w.title;
@@ -34574,11 +34579,15 @@ var run = (cmd, args, timeout) => new Promise((resolve) => {
 var python = null;
 async function findPython() {
   if (python) return python;
-  for (const cmd of CANDIDATES) if ((await run(cmd, ["--version"], 2e4)).code === 0) return python = cmd;
+  for (const cmd of CANDIDATES) {
+    const v = await run(cmd, ["--version"], 2e4);
+    if (v.code === 0 && /^Python 3\./m.test(v.out)) return python = cmd;
+  }
   return null;
 }
 var quote = (s) => /[\s"]/.test(s) ? `"${s}"` : s;
 var said = (cmd) => cmd.map(quote).join(" ");
+var shellPath = (s) => /^[A-Za-z0-9_./:-]+$/.test(s) ? s : `"${s}"`;
 var MEDIA_RE = /(\s(src|srcdoc)=")([^"]*)"/g;
 function strip(body, sum) {
   let mark = "aiv-part-" + sum.slice(0, 16);
@@ -34607,18 +34616,18 @@ var AI_WORDS = {
   fr: { validate: "« Valider »", stamp: "VALIDÉ", done: "« fait »" },
   en: { validate: "“Validate”", stamp: "VALIDATED", done: "“done”" }
 };
-async function showPage({ folder }) {
+async function showPage({ folder }, windows) {
   if (typeof folder !== "string" || !folder.trim()) return fail("Refused: give `folder`, the absolute path of a validation folder holding questions.md.");
   if (!path.isAbsolute(folder)) return fail(`Refused: \`${folder}\` is a relative path; give the validation folder's absolute path.`);
   const target = path.resolve(folder);
   if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) return fail(`Refused: no such folder: ${target}`);
   if (!fs.existsSync(path.join(target, "questions.md"))) return fail(`Refused: no questions.md in ${target}`);
   const py = await findPython();
-  if (!py) return fail(`No Python interpreter runs here (tried: ${CANDIDATES.map(said).join(", ")}; each one's --version failed): the page cannot be built. Set AIV_PYTHON to a Python 3 interpreter in this program's settings.`);
+  if (!py) return fail(`Python 3 is missing, or this app does not see it (tried: ${CANDIDATES.map(said).join(", ")}): the page cannot be built here. Your own commands find Python 3: show the page in his browser (SKILL.md § 4 step 1). They do not: tell him in one sentence that Python 3 is needed (https://www.python.org/downloads/; install nothing without his yes), then that this app must be closed and reopened. Edit no setting of the app.`);
   const b = await run(py, ["-B", VALIDATION_PY, "build", target], 12e4);
   log("build", target, "exit", b.code, b.error);
   if (b.error) return fail(`Could not run ${said(py)}: ${b.error}`);
-  if (b.code !== 0) return fail(`build refused this folder (exit ${b.code}): fix each line it names, then call this tool again.
+  if (b.code !== 0) return fail((/^FAIL /m.test(b.out) ? `build refused this folder (exit ${b.code}): fix each line it names, then call this tool again.` : `The page could not be built here (exit ${b.code}), for the reason below. It names your folder or a file of it: correct that and call this tool again. Anything else: leave questions.md as it is and show the page in his browser (SKILL.md § 4 step 1).`) + `
 
 ${b.out}`);
   const file2 = path.join(target, "page.html");
@@ -34641,9 +34650,12 @@ ${b.out}`);
     b.out,
     "",
     `It also stands at ${file2}: if no window shows here, or he says it stays on its loading line, give the owner that path to open in his browser (the same page).`,
-    `Wait for his message: ${w.validate} in the window sends the page's copied text (its answer lines, \`${w.stamp} <date> <time>\`, \`page-id …\`) as his next message. Never answer for him.`,
-    `When it arrives: run ${said(py)} -B ${quote(VALIDATION_PY)} read --window ${quote(target)} --stamp "<its ${w.stamp} line, or none>" (the window saved that text itself; it is read only when that line is the saved text's, checked before anything is written). Exit 2, or a line of his own in his message (one the page never writes: look before read --window): save his message byte for byte as ${answers}, then run the same command with read --paste in place of read --window (no --stamp). A decision read prints back unlike his message's line (he edited it in the chat box): not taken; act on nothing of that read, tell him, and build the page again for him to change it there and validate again.`,
-    `If he writes ${w.done} and no such message came, the window gave you that text in your context instead: the same steps, that text in place of his message.`
+    // (audit 2026-12-23, M4) an app that declares no windows: one order, never a refusal (it may show one without saying so at its start)
+    ...windows ? [
+      `Wait for his message: ${w.validate} in the window sends the page's copied text (its answer lines, \`${w.stamp} <date> <time>\`, \`page-id …\`) as his next message. Never answer for him.`,
+      `When it arrives: run ${said(py)} -B ${shellPath(VALIDATION_PY)} read --window ${shellPath(target)} --stamp "<its ${w.stamp} line, or none>" (the window saved that text itself; it is read only when that line is the saved text's, checked before anything is written). Exit 2, or a line of his own in his message (one the page never writes: look before read --window): save his message byte for byte as ${answers}, then run the same command with read --paste in place of read --window (no --stamp). A decision read prints back unlike his message's line (he edited it in the chat box): not taken; act on nothing of that read, tell him, and build the page again for him to change it there and validate again.`,
+      `If he writes ${w.done} and no such message came, the window gave you that text in your context instead: the same steps, that text in place of his message.`
+    ] : [`This app declared no window support: open ${file2} in his browser now (SKILL.md § 4 step 1), and read his answers as for his browser. Only if they come from a window all the same: SKILL.md § 5, its first paragraph.`]
   ].join("\n");
   log("shown", target, "markup", markup.length, "parts", parts.length, own2 ? "frame" : "");
   return {
@@ -34700,7 +34712,7 @@ function createServer() {
     _meta: { ui: { resourceUri: RESOURCE_URI }, "anthropic/maxResultSizeChars": 5e5 }
   }, async (args) => {
     try {
-      return await showPage(args || {});
+      return await showPage(args || {}, !!H(server.server.getClientCapabilities()));
     } catch (e) {
       log("error", String(e && e.stack || e));
       return fail("The window's program failed: " + (e && e.message || e));

@@ -8,6 +8,7 @@ Read when `read --paste`, `read --clipboard`, `read --window` or `read --db` exi
 | `FAIL answers.txt:<line>: ...`, a paste | save his text again if `answers.txt` differs from it, else ask him to copy the page's text again |
 | `FAIL answers.txt:<line>: ...`, a chat reply | correct or add the lines it names (his answer naming no choice: ask it back), never ask for a copy |
 | `FAIL: this text answers another version of the page` | as its last line says |
+| `FAIL: this text answers the same questions, copied from a page built under another validation.id` | the folder was built again, or lost its `validation.id`: ask him in one line whether he answered this page (its title), for this very subject; yes → the same command with `--same-page` (for any later text of that same page too), never a second round of answers; no → do not read it |
 | `FAIL: this text was copied from another validation page` | ask him for the text of THIS folder's page (or export its own artifact); never read the other one here |
 | `FAIL: this text holds no page-id line (a chat reply) and questions.md holds an item to validate` | `SKILL.md` § 4, the page, then read its text |
 | a chat confirmation (`CONFIRM:`) refused | as its `FAIL` lines say; no correction round any more → `SKILL.md` § 4, the page |

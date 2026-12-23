@@ -34,7 +34,7 @@
   }
 }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.55; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 16px; line-height: 1.55; overflow-wrap: break-word; }
 .page { max-width: 78rem; margin: 0 auto; padding: 26px 24px 100px; }
 .top { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .top > * { margin: 0; }
@@ -81,7 +81,7 @@ summary { touch-action: manipulation; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 #mode { flex-basis: 100%; margin: 0; font-size: 13.5px; }
-#mode:not(.err) { display: none; }
+#mode:not(.err):not(.say) { display: none; }
 #mode.err, #fin-mode.err, #validated.err { color: var(--hard); font-weight: 600; }
 
 /* the introduction; (Pass 86, O15) with the script: under the title, the objective after « 🎯 » (drawn here, never written
@@ -428,12 +428,14 @@ __BODY__
       "st_on": "Enregistrement en ligne actif : chaque clic est sauvegardé.",
       "st_local": "Gardé sur cet appareil : vous pouvez fermer la page et y revenir, vos réponses restent.",
       "st_none": "Enregistrement impossible sur cet appareil : copiez vos réponses avant de fermer la page.",
+      "st_window": "Validez avant de quitter cette discussion : vos réponses peuvent sinon être perdues.",
       "how_window": "Validez pour envoyer vos réponses au chatbot. Par sécurité, copiez également si le chatbot redemande les réponses.",
       "how_online": "« Valider » enregistre en ligne et copie vos réponses en secours : écrivez ensuite « fait » dans le chat.",
       "how_local": "« Valider » copie vos réponses : collez-les ensuite dans votre chatbot.",
       "validated_on": "Validé le {when}", "when_at": " à ",
       "said_claude": " : Valider > Envoyer vos réponses du chat.",
       "said_sent": " : réponses transmises. Si elles restent dans la zone de message du chat, appuyez sur Envoyer.",
+      "said_chat": " : appuyez sur Envoyer dans le chat. Zone de message vide ? Cliquez le bouton copier, puis collez vos réponses dans le chat.",
       "said_context": " : envoi direct refusé, réponses transmises à l’IA ; écrivez « fait » dans le chat.",
       "said_online_copied": " : enregistré en ligne, réponses copiées en secours ; écrivez « fait » dans le chat.",
       "said_online_select": " : enregistré en ligne, écrivez « fait » dans le chat ; copie de secours : texte sélectionné ci-dessous.",
@@ -487,12 +489,14 @@ __BODY__
       "st_on": "Online saving on: every click is saved.",
       "st_local": "Saved on this device: you can close the page and come back, your answers stay.",
       "st_none": "Saving is not possible on this device: copy your answers before closing the page.",
+      "st_window": "Validate before you leave this conversation: your answers may be lost otherwise.",
       "how_window": "Validate to send your answers to the chatbot. To be safe, also copy them in case the chatbot asks for the answers again.",
       "how_online": "“Validate” saves online and copies your answers as a backup: then write “done” in the chat.",
       "how_local": "“Validate” copies your answers: then paste them into your chatbot.",
       "validated_on": "Validated on {when}", "when_at": " at ",
       "said_claude": ": answers handed to the chat. If it asks to send them, press Send.",
       "said_sent": ": answers handed over. If they stay in the chat's message box, press Send.",
+      "said_chat": ": press Send in the chat. Message box empty? Click the copy button, then paste your answers into the chat.",
       "said_context": ": direct sending refused, answers handed to the AI; write “done” in the chat.",
       "said_online_copied": ": saved online, answers copied as a backup; write “done” in the chat.",
       "said_online_select": ": saved online, write “done” in the chat; backup copy: the text selected below.",
@@ -1019,7 +1023,9 @@ __BODY__
         VS.forEach(function (v) { if (!raw.vf || typeof raw.vf !== "object" || raw.vf[v.id] !== v.fp) { delete state.a[v.id]; delete state.o[v.id]; } });
         // a question whose own fingerprint moved (its title or a choice changed, or its id now names another question), or
         // kept before questions had one: its kept answer and words go, the question is asked again (Pass 28, audit A-001)
-        QS.forEach(function (q) { if (!raw.qf || typeof raw.qf !== "object" || raw.qf[q.id] !== q.fp) { delete state.a[q.id]; delete state.o[q.id]; } });
+        // (audit 2026-12-23 m17) an answer of his that goes is said on its card (« choix modifiés : à revoir »)
+        var lost = function (q) { var a = state.a[q.id] || {}; delete state.a[q.id]; if (a.choice || flat(a.note)) state.nb[q.id] = 2; };
+        QS.forEach(function (q) { if (!raw.qf || typeof raw.qf !== "object" || raw.qf[q.id] !== q.fp) { lost(q); delete state.o[q.id]; } });
         // words written with no click meant the advised letter the page showed then (kind()): they keep that letter, kept
         // as qa, while it is still a choice of the question (no advice then: `autre`), else they go, the question asked
         // again; kept before the page kept qa: they go (Pass 32, audit 2026-11-08 c A-001)
@@ -1028,7 +1034,7 @@ __BODY__
           if (!a || a.choice || !flat(a.note)) return;
           var keep = typeof was === "string" ? still(q, was || "autre") : "";
           if (keep) state.a[q.id] = { choice: keep, note: a.note };
-          else delete state.a[q.id];
+          else lost(q);
         });
         // an own decision whose own fingerprint moved (its text changed), or kept before decisions had one: its unticking
         // and words go, it is ticked again (Pass 32, audit 2026-11-08 c A-001)
@@ -1073,9 +1079,11 @@ __BODY__
   // conversation: `window.aivChannel = { host, send }`, `send` a function of the text returning a Promise), read once here.
   // With it no database: « Valider » and « Annuler la validation » hand the copied text to `send` in place of the clipboard
   // (hand()). chanText: the last text handed; chanSaid: its answer (at: the stamp it carried, r: wait, ok or context).
-  // Without it every line and gesture is as before.
+  // Without it every line and gesture is as before. (audit 2026-12-23) inChat: the page drawn in Claude's chat (`build
+  // --chat`): « Valider » only fills his message box there (chanAt: when); `ready`, where the channel has it, called once painted.
   var chan = window.aivChannel && typeof window.aivChannel.send === "function" ? window.aivChannel : null;
   var onClaude = !!chan && /claude/i.test(String(chan.host || "")), chanText = "", chanSaid = {};
+  var inChat = !!chan && chan.host === "chat", chanAt = 0;
   var db = null, dbState = !chan && window.claude && window.claude.use ? "wait" : "off", touched = false, mark = {};
   // (real-use 2026-12-18) the database or the chat silent LATE_MS after it was asked: said in red (dbSlow; chanSaid.r
   // "late"), the page then a local one; an answer clears the timer, a late one is taken in as any other
@@ -1242,11 +1250,12 @@ __BODY__
     else if (red) text = dbState === "fail" ? (storageOk ? S.st_fail_kept : S.st_fail_lost) : storageOk ? S.st_refused_kept : S.st_refused_lost;
     else if (dbState === "on") text = S.st_on;
     else text = storageOk ? S.st_local : S.st_none;
-    // (Pass 70; owner 2026-12-15, audit 14 F5) in a window: no saving line, the one line over « Valider » says it all
-    if (chan) text = "";
+    // (Pass 70; owner 2026-12-15, audit 14 F5) in a window: no saving line over « Valider », the one line there says it all;
+    // (audit 2026-12-23 S8) in the bar, that nothing is kept there: he validates before he leaves
+    if (chan) text = state.validated ? "" : S.st_window;
     ["mode", "fin-mode"].forEach(function (id) {
       $(id).textContent = text;
-      $(id).className = text && (red || (dbState === "off" && !storageOk)) ? "err" : "";
+      $(id).className = !text ? "" : chan ? "say" : red || (dbState === "off" && !storageOk) ? "err" : "";
     });
     // (owner 2026-11-30, over Pass 63 C4) the text fold always there; while the database saves, the line over « Valider »
     // says « fait » suffices, the copy a backup, and no saving line (the bar's stays); decided here, as dbState and the writes move
@@ -1623,7 +1632,7 @@ __BODY__
   function stampShown() {
     var when = state.validated ? fill("validated_on", { when: state.validated.replace(" ", S.when_at) }) : "", ok = justDone.ok;
     var r = chan && chanSaid.at === state.validated ? chanSaid.r : "";
-    var said = r === "ok" ? (onClaude ? S.said_claude : S.said_sent)
+    var said = r === "ok" ? (onClaude ? S.said_claude : inChat ? S.said_chat : S.said_sent)
       : r === "context" ? S.said_context
       : justDone.at !== state.validated ? "." : online() ? (ok ? S.said_online_copied : S.said_online_select)
       : ok ? S.said_copied : S.said_select;
@@ -1640,10 +1649,11 @@ __BODY__
     $("unvalidate").hidden = !state.validated;
   }
   // (Pass 63, C1) the copied text as the page now writes it (VALIDÉ in it after « Valider », none after its undo) handed to
-  // the clipboard; refused, the text shown selected for Ctrl+C. `quiet` (changed(), Pass 65 C3): nothing said or shown
+  // the clipboard, else to the browser's own copy command as the copy button does (audit 2026-12-23 m15); both refused, the
+  // text shown selected for Ctrl+C. `quiet` (changed(), Pass 65 C3): nothing said or shown
   function copy(quiet) {
     var d = $("dump"), at = state.validated;
-    Promise.resolve().then(function () { return navigator.clipboard.writeText(d.value); }).then(
+    handCopy(d.value).then(
       function () { if (quiet) return; justDone = { at: at, ok: true }; stampShown(); },
       function () {
         if (quiet) return;
@@ -1678,10 +1688,13 @@ __BODY__
     if (back && back.focus) back.focus({ preventScroll: true });
     return ok;
   }
+  function handCopy(text) {
+    return Promise.resolve().then(function () { return navigator.clipboard.writeText(text); })
+      .then(null, function () { if (!commandCopy(text)) throw new Error("copy refused"); });
+  }
   function copyNow() {
-    var d = $("dump"), text = d.value;
-    Promise.resolve().then(function () { return navigator.clipboard.writeText(text); })
-      .then(null, function () { if (!commandCopy(text)) throw new Error("copy refused"); })
+    var d = $("dump");
+    handCopy(d.value)
       .then(function () { copiedSay(S.copied, false); }, function () {
         copiedSay(S.copy_failed, true);
         d.closest("details").open = true;
@@ -1696,8 +1709,11 @@ __BODY__
   var chanN = 0;
   function hand() {
     var text = $("dump").value, at = state.validated, n;
-    if (text === chanText && chanSaid.r !== "late") return;  // (real-use) unanswered past the delay: sent again
+    // (real-use) unanswered past the delay: sent again; (audit 2026-12-23 m13) in a drawing too, a double click apart: he may
+    // have emptied his message box
+    if (text === chanText && chanSaid.r !== "late" && !(inChat && Date.now() - chanAt > 1000)) return;
     chanText = text;
+    chanAt = Date.now();
     chanSaid = { at: at, r: "wait" };
     n = ++chanN;
     stampShown();
@@ -1886,6 +1902,7 @@ __BODY__
     $("cw-words").value = c ? c.w || "" : "";
     $("cw-drop").hidden = !c;
     p.was = c ? [c.r === "question" ? "question" : "modification", $("cw-new").value, $("cw-words").value, c.r] : null;
+    w.style.position = "";  // (m14, below) never the last comment's place: the browser would scroll back to it
     w.showModal();
     left = Math.max(16, Math.min(rect.left, vw - w.offsetWidth - 16));
     top = rect.bottom + 8;
@@ -1893,6 +1910,12 @@ __BODY__
     w.style.left = left + "px";
     w.style.top = top + "px";
     $("cw-words").focus();
+    // (audit 2026-12-23 m14) in a frame as tall as the page: brought on his screen too (a fixed box never scrolls the chat)
+    if (chan) {
+      w.style.position = "absolute";
+      w.style.top = top + scrollY + "px";
+      w.scrollIntoView({ block: "nearest" });
+    }
   }
   // « Enregistrer »: nothing saved, and why said in red, for a comment with nothing asked, or a line grammar § 10 refuses
   // (Pass 56) a saved comment is rewritten under its own id (its document too), `state.cn` untouched, its passage, place,
@@ -2488,6 +2511,7 @@ __BODY__
       return attach(ns);
     }).then(null, function () { clearTimeout(dbLate); dbSlow = false; db = null; dbState = "fail"; status(); });
   }
+  if (chan && chan.ready) chan.ready();
 })();
 </script>
 </body>
