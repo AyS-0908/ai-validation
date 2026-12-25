@@ -44,9 +44,15 @@ On a web page (an item whose `Fichier` is a web page, `references/items.md`) a c
 
 Example on a web page: `C02 : V01 « Voir les créneaux » réécrire → « Choisir un créneau »`
 
-What `read` refuses of a comment line (exit 1, the line named, nothing written): `references/page.md`.
+On a planning (an item whose `Fichier` is a planning, `references/planning.md`) the place is one entry: `Cnn : Vnn (entrée <id>) <request>[ — <words>]` (`(entry <id>)` on an English page).
 
-The decision line, in id order, after the `Qnn:` and `Vnn:` lines and before the `Dnn:` lines: `Cnn: <request> <anchor> « <excerpt> »[ → « <new text> »][ — <words>]`, the request written `change`, `add`, `remove`, `question` or `rewrite` (for `changer`, `ajouter`, `supprimer`, `question`, `réécrire`), the rest as pasted. Decision line on an image: `Cnn: <request> Vnn (x …, y …)[ — <words>]`, the place as pasted. Decision line on a video: `Cnn: <request> Vnn (à 0:05, x …, y …)[ — <words>]`, the place as pasted. Decision line on a sound: `Cnn: <request> Vnn (à 0:05)[ — <words>]`. Decision line on a web page: as on a text.
+- `<id>`: the entry's `id` in the data file, else `#<n>`, its rank there. The request (never `réécrire`) and the words: as on an image.
+- Only after a planning's `Vnn`; a planning takes no excerpt.
+- It holds for the version of the planning he commented alone: with the data changed since, or in a text with no `page-id` line, it is refused (`references/read-errors.md`).
+
+Example on a planning: `C01 : V01 (entrée r3) changer — plutôt le 14, le client est absent le 12`
+
+The decision line, in id order, after the `Qnn:` and `Vnn:` lines and before the `Dnn:` lines: `Cnn: <request> <anchor> « <excerpt> »[ → « <new text> »][ — <words>]`, the request written `change`, `add`, `remove`, `question` or `rewrite` (for `changer`, `ajouter`, `supprimer`, `question`, `réécrire`), the rest as pasted. Decision line on an image: `Cnn: <request> Vnn (x …, y …)[ — <words>]`, the place as pasted. Decision line on a video: `Cnn: <request> Vnn (à 0:05, x …, y …)[ — <words>]`, the place as pasted. Decision line on a sound: `Cnn: <request> Vnn (à 0:05)[ — <words>]`. Decision line on a web page: as on a text. Decision line on a planning: `Cnn: <request> Vnn (entrée <id>)[ — <words>]`, `entrée` on an English page too.
 
 What the calling skill does with it:
 
@@ -54,6 +60,7 @@ What the calling skill does with it:
 - Apply it where that passage comes from (the text the calling skill wrote it from), at that place only. `rewrite`: the new text replaces the passage word for word. `question`: answer it in the chat right after `read`, never by a new round; nothing changes. `change`, `add`, `remove`: as the words say; `remove` with no words: the passage goes.
 - A place on an image: the request applies to what stands at that point, or inside that frame, of the image (`x` across, `y` down, in % from its top left corner); a point that falls between two things → ask the owner which. On a video: what stands there in the frame shown at that second (from `<m>:<ss>` to the next second). On a sound: what is heard during that second.
 - An element of a web page: find the quoted text in the page's file, in its markup or in its script (a demo's script may write it), allowing for what showing it changed (letter case, entities, a text split over several tags), and apply the request there, as on a passage; found nowhere, ask the owner (next line).
+- An entry of a planning: `references/planning.md` § 4.
 - His request unclear → ask it back in the chat in one line; never turn a comment into a question of a new page.
 - The passage found nowhere in its anchor, or twice → ask the owner which; never guess. An excerpt ending `…` is matched on what comes before it. A space is matched on a space of any kind (no-break included).
-- `validated: no` holds a comment as any other line (`SKILL.md` § 5).
+- `validated: no` (`sent: no`) holds a comment as any other line (`SKILL.md` § 5).

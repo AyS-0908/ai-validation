@@ -1,6 +1,6 @@
 # On Claude: the page drawn inside the chat
 
-Read when `build --chat` printed `chat: <path>` (`SKILL.md` § 4). That drawing is THE page: no browser and no artifact as well (answers given in one copy are missing from the other).
+Read when `build --chat` printed `chat: <path>` (`SKILL.md` § 4). That drawing is THE page: no browser and no artifact as well (answers given in one copy are missing from the other). A planning: only with no image in it (else `not for the chat: …`, and its link by `SKILL.md` § 4's next rows), and by a published version of this skill whose page frame holds plannings.
 
 ## Show it
 
@@ -10,6 +10,7 @@ Read when `build --chat` printed `chat: <path>` (`SKILL.md` § 4). That drawing 
    - The page is in the chat, just above (folded: he opens it): one tab per section, « ✅ Validation » last, the advised choice already selected, a document's « Ok » already pressed; « Pas clair » asks for a new explanation.
    - He answers, then « Valider » in « ✅ Validation » puts his answers in his message box, and he presses Send, before he leaves the conversation: nothing is kept. Message box empty → the copy button beside « Valider », then he pastes.
    - He changes an answer after « Valider » → he empties his message box first, then « Valider » again.
+   - Nothing to validate (`SKILL.md` § 4): in place of the first two, the planning is in the chat, just above; after his first comment, « Envoyer mes commentaires » in « 💬 Mes commentaires » puts them in his message box, and he presses Send (the text then holds `ENVOYÉ`, never `VALIDÉ`).
    - Nothing shows, it stays on « Chargement de la page… », or he is on his phone → he writes « lien » (“link”).
 
 A later round: `build --chat` again, a new drawing; only the last one counts, tell him.

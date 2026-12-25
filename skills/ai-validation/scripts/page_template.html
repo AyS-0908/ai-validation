@@ -296,18 +296,125 @@ mark.cm sup { font: 600 10px/1 var(--ui); color: var(--accent); margin-left: 2px
 #cw-drop { margin-right: auto; }
 /* (owner 2026-12-13) the window's head: its title, « × » (« Annuler »'s action) at its right; the tick « C'est une question » */
 .cw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#cw-x { flex: none; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 2px 6px; min-width: 32px; min-height: 32px; }
-#cw-x:hover { color: var(--ink); }
+#cw-x, #pw-x { flex: none; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 2px 6px; min-width: 32px; min-height: 32px; }
+#cw-x:hover, #pw-x:hover { color: var(--ink); }
 .cw-q { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .cw-q input { margin: 0; accent-color: var(--accent); }
-#clist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 15px; }
-#clist li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-#clist .cnum { min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: var(--accent); color: var(--on-accent); font: 600 12px/22px var(--ui); text-align: center; }
-#clist .what { overflow-wrap: anywhere; }
+#clist, #pw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 15px; }
+#clist li, #pw-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#clist .cnum, #pw-list .cnum { min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: var(--accent); color: var(--on-accent); font: 600 12px/22px var(--ui); text-align: center; }
+#clist .what, #pw-list .what { overflow-wrap: anywhere; }
 #clist .where { grid-column: 2; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-#clist .acts { grid-column: 2; display: flex; gap: 6px; }
-#clist .acts button { border: 0; background: none; padding: 2px 4px; font-size: 13.5px; }
+#clist .acts, #pw-list .acts { grid-column: 2; display: flex; gap: 6px; }
+#clist .acts button, #pw-list .acts button { border: 0; background: none; padding: 2px 4px; font-size: 13.5px; }
 .empty { color: var(--muted); }
+/* (planning, spec 2026-12-24) an item that is a planning: `build` writes its entries as a list by day (.planlist: what a viewer
+   with no script and a printer show); the script draws from it, beside it, the bar, the legend, the month and the list (.pl),
+   and the list `build` wrote then leaves the screen. A status's colours: --sf its text, --sg its ground */
+.plan { margin: 18px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 15px; }
+.plan > * { margin: 0 0 12px; }
+.plan h4 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.plan h4 .now { padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); letter-spacing: 0; text-transform: none; }
+.plan [data-colour], #pwin [data-colour] { --sf: #454c55; --sg: #e6e8eb; }
+.plan [data-colour="green"], #pwin [data-colour="green"] { --sf: #17683f; --sg: #dcf0e4; }
+.plan [data-colour="blue"], #pwin [data-colour="blue"] { --sf: #1f3fa8; --sg: #e1e8fb; }
+.plan [data-colour="amber"], #pwin [data-colour="amber"] { --sf: #7a4d00; --sg: #ffecbf; }
+.plan [data-colour="red"], #pwin [data-colour="red"] { --sf: #a3221b; --sg: #fbe0dd; }
+.plan [data-colour="violet"], #pwin [data-colour="violet"] { --sf: #5d36a3; --sg: #ece3fa; }
+.plan [data-colour="dim"], #pwin [data-colour="dim"] { --sf: #7b828b; --sg: #f4f5f7; }
+@media screen and (prefers-color-scheme: dark) {
+  .plan [data-colour], #pwin [data-colour] { --sf: #c3c9d0; --sg: #333941; }
+  .plan [data-colour="green"], #pwin [data-colour="green"] { --sf: #7fdcaa; --sg: #173a29; }
+  .plan [data-colour="blue"], #pwin [data-colour="blue"] { --sf: #a9bcff; --sg: #232f5c; }
+  .plan [data-colour="amber"], #pwin [data-colour="amber"] { --sf: #f3c264; --sg: #40310f; }
+  .plan [data-colour="red"], #pwin [data-colour="red"] { --sf: #ff9f97; --sg: #4a211f; }
+  .plan [data-colour="violet"], #pwin [data-colour="violet"] { --sf: #cdb0ff; --sg: #36264f; }
+  .plan [data-colour="dim"], #pwin [data-colour="dim"] { --sf: #9aa2ab; --sg: #262a30; }
+}
+.planread, .pe-meta, .pe-noimg { color: var(--muted); font-size: 13px; }
+.planlegend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.planlegend li, .pl-legend button, .pl-legend button:hover, .pl-pill { padding: 3px 12px; border: 1px solid var(--sg); border-radius: 999px; background: var(--sg); color: var(--sf); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.planday { margin: 14px 0 0; }
+.pe { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-left: 5px solid var(--sf, var(--line)); border-radius: 6px; break-inside: avoid; }
+.pe p { margin: 0; }
+.pe-time { font-family: var(--mono); font-size: 13.5px; }
+.pe-title { font-weight: 700; }
+[data-colour="dim"] :is(.pe-title, .pl-title) { text-decoration: line-through; }
+.pe-status { color: var(--sf); font-size: 13px; font-weight: 700; }
+.pe-text { margin: 8px 0 0; padding: 10px 14px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; }
+.pe-imgs { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
+.pe-imgs img { display: block; max-width: min(17rem, 100%); height: auto; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
+.pe-imgs .pe-noimg { width: 17rem; max-width: 100%; margin: 0; padding: 14px; border: 1px dashed var(--line); border-radius: 6px; box-sizing: border-box; }
+.pe-link { overflow-wrap: anywhere; }
+.pe-link a { color: var(--accent); }
+@media screen { .plan.drawn > :not(.pl) { display: none; } }
+.pl > * { margin: 0 0 12px; }
+.pl > :last-child { margin-bottom: 0; }
+.pl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pl-nav { display: flex; align-items: center; gap: 6px; }
+.pl-nav button, .pl select { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.pl-nav button { padding: 6px 12px; }
+.pl-nav button:disabled { opacity: 0.4; cursor: default; }
+.pl-name { min-width: 9.5rem; text-align: center; font-size: 17px; font-weight: 700; }
+.pl label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.pl select { font: inherit; font-size: 14.5px; padding: 5px 8px; max-width: 14rem; }
+.pl-read { margin-left: auto; color: var(--muted); font-size: 13px; }
+.pl-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.pl-legend button[aria-pressed="false"] { background: var(--surface); border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+.pl-grid { table-layout: fixed; border: 1px solid var(--line); }
+.pl-grid th { padding: 9px 4px; text-align: center; background: var(--soft); border: 1px solid var(--line); }
+.pl-grid td { position: relative; height: 104px; box-sizing: border-box; padding: 0 0 6px; border: 1px solid var(--line); }
+.pl-n { display: block; padding: 5px 10px; text-align: right; font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+.pl-out .pl-n { color: var(--muted); opacity: 0.6; font-weight: 400; }
+.pl-now .pl-n { background: var(--accent); color: var(--on-accent); }
+.pl-now::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--accent); pointer-events: none; }
+.pl-e, .pl-e:hover, .pl-r, .pl-r:hover { color: var(--sf, var(--ink)); background: var(--sg, var(--soft)); text-align: left; }
+.pl-e:hover, .pl-r:hover { filter: brightness(0.96); }
+.pl-e { position: relative; display: block; width: 100%; margin: 0 0 2px; padding: 5px 10px; border: 0; border-radius: 0; font-size: 13px; line-height: 1.4; }
+.pl-one { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-weight: 700; overflow-wrap: anywhere; }
+.pl-two { display: flex; align-items: center; gap: 6px; }
+.pl-e .pl-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.pl-count { flex: none; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.pl-more { width: 100%; padding: 3px 10px; border: 0; background: none; text-align: left; font-size: 13px; }
+.pl-list section + section { margin-top: 16px; }
+.pl-list section { scroll-margin-top: calc(var(--bar, 0px) + 12px); }
+.pl-r { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; width: 100%; margin: 8px 0 0; padding: 9px 14px 9px 12px; border: 0; border-left: 5px solid var(--sf, var(--line)); border-radius: 6px; line-height: 1.45; }
+.pl-r .pl-hour { font-family: var(--mono); font-size: 13.5px; }
+.pl-r .pl-title { color: var(--ink); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.pl-what { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.pl-r .pl-status { grid-column: 3; grid-row: 1 / span 2; font-size: 13.5px; font-weight: 600; }
+.pl-r .pl-meta { grid-column: 2; color: var(--muted); font-size: 13px; }
+.pl-loose { margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--line); }
+.plan .nodate h4, .pl-loose h4 { color: var(--ink); font-size: 14.5px; letter-spacing: 0; text-transform: none; }
+/* a narrow screen (.thin, under 640 px): the statuses in a menu, a day's entries as dots, a row's status under its title */
+.pl:not(.thin) .pl-state, .thin .pl-legend { display: none; }
+.plan:has(> .thin) { padding: 12px 10px; }
+.thin .pl-bar { gap: 8px; }
+.thin .pl-nav { gap: 4px; }
+.thin .pl-nav button { padding: 6px 10px; }
+.thin .pl-name { min-width: 7.2rem; font-size: 16px; }
+.thin .seg button { padding: 5px 9px; }
+.thin label { flex: 1 1 auto; gap: 6px; }
+.thin select { flex: 1; width: 4.4rem; padding: 5px 2px; }
+.thin .pl-read { margin-left: 0; }
+.thin .pl-grid th { padding: 6px 0; font-size: 11px; letter-spacing: 0; }
+.thin .pl-grid td { height: 54px; padding: 0; }
+.thin .pl-n { padding: 4px 0; text-align: center; }
+.pl-tap, .pl-tap:hover { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; min-height: 54px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); }
+.pl-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; padding: 4px 2px; }
+.pl-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sf, var(--muted)); }
+.thin .pl-r { grid-template-columns: 3.2rem minmax(0, 1fr); }
+.thin .pl-r .pl-status { grid-column: 2; grid-row: auto; }
+/* an entry's window */
+#pwin { width: 38rem; max-height: calc(100vh - 32px); overflow: auto; border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); }
+#pwin h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+#pwin p { margin: 0; }
+#pw-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 10px 0 16px; }
+#pw-body > :not(.pl-pill) { width: 100%; margin: 0; box-sizing: border-box; }
+#pw-body dl { display: flex; flex-direction: column; gap: 6px; }
+#pw-body dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 2px 12px; }
+#pw-body dt { color: var(--muted); font-size: 13.5px; padding-top: 1px; }
+#pw-body dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .page { padding: 22px 16px 80px; }
   h1 { font-size: 1.45rem; }
@@ -327,6 +434,7 @@ mark.cm sup { font: 600 10px/1 var(--ui); color: var(--accent); margin-left: 2px
   #bar, .next, .verdict, .nextcard, .fullno { display: none !important; }
   [role="tabpanel"][hidden] { display: block !important; }
   #goal > h2, .js .tabhead, .js #own > summary { display: block; }
+  .pl { display: none; }
 }
 </style>
 </head>
@@ -449,6 +557,36 @@ __BODY__
       "play": "Lecture", "pause": "Pause", "full": "Plein écran", "full_exit": "Quitter le plein écran", "decimal": ",",
       "away": "Cette page a voulu aller ailleurs : elle a été rechargée.",
       "away_stop": "Cette page a voulu aller ailleurs trop souvent : son script est arrêté ici.",
+      "an_entry": "une entrée du planning", "spot_entry": "entrée « {x} »", "r_entry": "cette entrée.", "w_entry": "entrée",
+      "pl_month": "Mois", "pl_list": "Liste", "pl_prev": "Mois précédent", "pl_next": "Mois suivant", "pl_all": "Tous", "pl_status": "Statut",
+      "pl_more_1": "+ 1 autre", "pl_more": "+ {n} autres", "pl_nodate": "Sans date ({n})", "pl_undated": "Sans date", "pl_date": "Date",
+      "pl_none": "Aucune entrée.", "pl_nodated": "Aucune entrée datée.", "pl_today": "aujourd'hui", "pl_close": "Fermer", "pl_comment": "💬 Commenter",
+      "v_hint": "Regardez ; pour demander un changement, ouvrez une entrée, puis « Commenter ».",
+      "v_finish": "💬 Mes commentaires ({n})", "v_validate": "Envoyer mes commentaires", "v_unvalidate": "Annuler l'envoi",
+      "v_copy": "Copier vos commentaires", "v_dump": "Vos commentaires, en texte", "v_stamp": "ENVOYÉ",
+      "v_slow": "Enregistrement en ligne indisponible : cliquez le bouton copier, puis collez vos commentaires dans le chat.",
+      "v_fail_kept": "Enregistrement en ligne impossible : vos commentaires restent sur cet appareil ; copiez-les avant de fermer la page.",
+      "v_fail_lost": "Enregistrement en ligne impossible ni sur cet appareil : copiez vos commentaires avant de fermer la page.",
+      "v_refused_kept": "Non enregistré en ligne : vos commentaires restent sur cet appareil ; copiez-les avant de fermer la page.",
+      "v_refused_lost": "Non enregistré en ligne ni sur cet appareil : copiez vos commentaires avant de fermer la page.",
+      "v_local": "Gardé sur cet appareil : vous pouvez fermer la page et y revenir, vos commentaires restent.",
+      "v_none": "Enregistrement impossible sur cet appareil : copiez vos commentaires avant de fermer la page.",
+      "v_window": "Envoyez avant de quitter cette discussion : vos commentaires peuvent sinon être perdus.",
+      "v_how_window": "Envoyez pour transmettre vos commentaires au chatbot. Par sécurité, copiez également si le chatbot redemande les commentaires.",
+      "v_how_online": "« Envoyer mes commentaires » enregistre en ligne et copie vos commentaires en secours : écrivez ensuite « fait » dans le chat.",
+      "v_how_local": "« Envoyer mes commentaires » les copie : collez-les ensuite dans votre chatbot.",
+      "v_sent_on": "Envoyé le {when}",
+      "v_said_claude": " : commentaires transmis au chat. S'il demande de les envoyer, appuyez sur Envoyer.",
+      "v_said_sent": " : commentaires transmis. S'ils restent dans la zone de message du chat, appuyez sur Envoyer.",
+      "v_said_chat": " : appuyez sur Envoyer dans le chat. Zone de message vide ? Cliquez le bouton copier, puis collez vos commentaires dans le chat.",
+      "v_said_context": " : envoi direct refusé, commentaires transmis à l’IA ; écrivez « fait » dans le chat.",
+      "v_said_online": " : enregistré en ligne, commentaires copiés en secours ; écrivez « fait » dans le chat.",
+      "v_said_copied": " : commentaires copiés, collez-les dans votre chatbot.",
+      "v_late": "Pas de réponse du chat : cliquez le bouton copier, puis collez vos commentaires dans le chat.",
+      "v_stale_page": "Envoi du {when} fait sur une version précédente de la page : envoyez à nouveau.",
+      "v_stale_questions": "Page modifiée depuis l'envoi du {when} : envoyez à nouveau.",
+      "v_stale_answers": "Commentaires modifiés depuis l'envoi du {when} : envoyez à nouveau.",
+      "v_copied": "Commentaires copiés",
       "w_default": "par défaut", "w_other": "autre", "w_unclear": "pas clair", "w_moot": "sans objet", "w_ok": "bon pour moi",
       "w_fix": "à corriger", "w_off": "décoché", "w_remark": "remarque", "w_stamp": "VALIDÉ", "w_at": "à", "w_text": "texte",
       "w_req": ["changer", "ajouter", "supprimer", "question", "réécrire"]
@@ -510,6 +648,36 @@ __BODY__
       "play": "Play", "pause": "Pause", "full": "Full screen", "full_exit": "Exit full screen", "decimal": ".",
       "away": "This page tried to go elsewhere: it was reloaded.",
       "away_stop": "This page tried to go elsewhere too often: its script is stopped here.",
+      "an_entry": "an entry of the planning", "spot_entry": "entry “{x}”", "r_entry": "this entry.", "w_entry": "entry",
+      "pl_month": "Month", "pl_list": "List", "pl_prev": "Previous month", "pl_next": "Next month", "pl_all": "All", "pl_status": "Status",
+      "pl_more_1": "+ 1 more", "pl_more": "+ {n} more", "pl_nodate": "No date ({n})", "pl_undated": "No date", "pl_date": "Date",
+      "pl_none": "No entry.", "pl_nodated": "No dated entry.", "pl_today": "today", "pl_close": "Close", "pl_comment": "💬 Comment",
+      "v_hint": "Look; to ask for a change, open an entry, then “Comment”.",
+      "v_finish": "💬 My comments ({n})", "v_validate": "Send my comments", "v_unvalidate": "Cancel sending",
+      "v_copy": "Copy your comments", "v_dump": "Your comments, as text", "v_stamp": "SENT",
+      "v_slow": "Online saving unavailable: click the copy button, then paste your comments into the chat.",
+      "v_fail_kept": "Online saving failed: your comments stay on this device; copy them before closing the page.",
+      "v_fail_lost": "Saving failed online and on this device: copy your comments before closing the page.",
+      "v_refused_kept": "Not saved online: your comments stay on this device; copy them before closing the page.",
+      "v_refused_lost": "Not saved online nor on this device: copy your comments before closing the page.",
+      "v_local": "Saved on this device: you can close the page and come back, your comments stay.",
+      "v_none": "Saving is not possible on this device: copy your comments before closing the page.",
+      "v_window": "Send before you leave this conversation: your comments may be lost otherwise.",
+      "v_how_window": "Send to hand your comments to the chatbot. To be safe, also copy them in case the chatbot asks for the comments again.",
+      "v_how_online": "“Send my comments” saves online and copies your comments as a backup: then write “done” in the chat.",
+      "v_how_local": "“Send my comments” copies them: then paste them into your chatbot.",
+      "v_sent_on": "Sent on {when}",
+      "v_said_claude": ": comments handed to the chat. If it asks to send them, press Send.",
+      "v_said_sent": ": comments handed over. If they stay in the chat's message box, press Send.",
+      "v_said_chat": ": press Send in the chat. Message box empty? Click the copy button, then paste your comments into the chat.",
+      "v_said_context": ": direct sending refused, comments handed to the AI; write “done” in the chat.",
+      "v_said_online": ": saved online, comments copied as a backup; write “done” in the chat.",
+      "v_said_copied": ": comments copied, paste them into your chatbot.",
+      "v_late": "No answer from the chat: click the copy button, then paste your comments into the chat.",
+      "v_stale_page": "Sent on {when} from an earlier version of the page: send again.",
+      "v_stale_questions": "Page changed since you sent on {when}: send again.",
+      "v_stale_answers": "Comments changed since you sent on {when}: send again.",
+      "v_copied": "Comments copied",
       "w_default": "default", "w_other": "other", "w_unclear": "unclear", "w_moot": "not applicable", "w_ok": "approved",
       "w_fix": "to fix", "w_off": "unticked", "w_remark": "remark", "w_stamp": "VALIDATED", "w_at": "at", "w_text": "text",
       "w_req": ["change", "add", "remove", "question", "rewrite"]
@@ -519,6 +687,24 @@ __BODY__
   document.documentElement.lang = LANG;
   // a text of the page's language, each `{name}` in it replaced by o[name] (a value's own braces are never read again)
   function fill(key, o) { return S[key].replace(/\{(\w+)\}/g, function (all, k) { return String(o[k]); }); }
+  // (planning) a page with nothing to validate: no question, no own decision, every item to look at only (`data-info`). It says
+  // « Envoyer » and « commentaires » where another says « Valider » and « réponses »: each line's twin (`v_`) takes its place
+  // here, once; its send button writes ENVOYÉ for VALIDÉ; its last tab holds his comments, from the first one on (paintLast())
+  var VIEW = !document.querySelector("section.q, input[data-d], section.v:not([data-info])") && !!document.querySelector("section.v");
+  if (VIEW) {
+    S.finish = S.v_finish; S.w_stamp = S.v_stamp; S.validated_on = S.v_sent_on; S.copied = S.v_copied; S.late = S.v_late;
+    S.st_slow = S.v_slow; S.st_fail_kept = S.v_fail_kept; S.st_fail_lost = S.v_fail_lost; S.st_refused_kept = S.v_refused_kept;
+    S.st_refused_lost = S.v_refused_lost; S.st_local = S.v_local; S.st_none = S.v_none; S.st_window = S.v_window;
+    S.how_window = S.v_how_window; S.how_online = S.v_how_online; S.how_local = S.v_how_local;
+    S.said_claude = S.v_said_claude; S.said_sent = S.v_said_sent; S.said_chat = S.v_said_chat; S.said_context = S.v_said_context;
+    S.said_online_copied = S.v_said_online; S.said_copied = S.v_said_copied;
+    S.stale_page = S.v_stale_page; S.stale_questions = S.v_stale_questions; S.stale_answers = S.v_stale_answers;
+    document.getElementById("validate").textContent = S.v_validate;
+    document.getElementById("unvalidate").textContent = S.v_unvalidate;
+    document.getElementById("copyit").title = S.v_copy;
+    document.getElementById("copyit").setAttribute("aria-label", S.v_copy);
+    document.getElementById("dump").setAttribute("aria-label", S.v_dump);
+  }
   // (Pass 80) One saved state per VALIDATION, its identity (`data-job`, the folder's validation.id): two folders holding the
   // same questions are two jobs, and a window shows every page at one address; a page moved keeps its answers on this device.
   var JOB = document.body.getAttribute("data-job") || "";
@@ -548,7 +734,10 @@ __BODY__
   // o: the cards (questions and items) whose fold has been open on this device, by any gesture (Pass 69): kept here
   // only, never in the copied text nor the database
   // vp: a state kept by a page whose items have their two buttons (Pass 96): an item's `choice` is his press (load())
-  var state = { fp: FP, seed: SEED, a: {}, d: {}, nb: {}, u: {}, o: {}, c: {}, cn: 1, remark: "", validated: "", vf: {}, qf: {}, qa: {}, df: {}, vp: 1 };
+  // info: the items to look at only on the page its stamp was given on (`V01,V03`), which the page's fingerprint leaves out; view:
+  // whether that page held nothing to validate (VIEW: its stamp a send, no validation)
+  var INFO = Array.prototype.map.call(document.querySelectorAll("section.v[data-info]"), function (v) { return v.getAttribute("data-item"); }).join(",");
+  var state = { fp: FP, seed: SEED, a: {}, d: {}, nb: {}, u: {}, o: {}, c: {}, cn: 1, remark: "", validated: "", vf: {}, qf: {}, qa: {}, df: {}, vp: 1, info: INFO, view: VIEW };
   var storageOk = true, staleStamp = "", staleWhy = "";
   // (Pass 63, C3) what the last « Valider » click did with the text, for the stamp it set (`at`): copied, or the clipboard
   // refused; never stored: a reload shows the stamp's own line
@@ -614,10 +803,11 @@ __BODY__
       comment.className = "comment";
       // « commentaire » names a comment on a passage only: this fold holds the owner's words on his answer
       toggle.textContent = S.note;
-      comment.append(toggle, label, note);
+      // (planning) an item to look at only: no words, no verdict
+      if (note) comment.append(toggle, label, note);
       // (Pass 96, T21) an item: its two buttons above « Commentaires », in one labelled group, and the line saying why
       // « Ok » is refused while a comment asks a change (paint() sets them)
-      if (sec.matches("section.v")) {
+      if (sec.matches("section.v:not([data-info])")) {
         var id = sec.getAttribute("data-item"), verdictBox = make("div", id + "-verdict", "", "verdict"), seg = make("div", "", "", "seg");
         seg.setAttribute("role", "group");
         seg.setAttribute("aria-label", S.verdict);
@@ -630,7 +820,7 @@ __BODY__
         verdictBox.append(seg, make("p", id + "-hold", S.hold, "hold"));
         fold.appendChild(verdictBox);
       }
-      fold.appendChild(comment);
+      if (note) fold.appendChild(comment);
       // (real-use 2026-12-18) « Carte suivante »: this card closed, the next one to deal with opened (nextCard())
       fold.appendChild(make("button", "", S.next_card, "nextcard"));
     });
@@ -666,10 +856,11 @@ __BODY__
       (chapters > 1 ? context : goal).appendChild(el);
     });
     // (Pass 62, C4) the one hint: what can be clicked to comment, of the kinds this page holds, in this order
-    var clickable = [[S.an_image, "section.v .pic:not(.vid)"], [S.a_video, "section.v video"], [S.a_page, "section.v iframe"]]
+    var clickable = [[S.an_image, "section.v .pic:not(.vid)"], [S.a_video, "section.v video"], [S.a_page, "section.v iframe"],
+      [S.an_entry, "section.v .plan .pe"]]
       .filter(function (k) { return document.querySelector(k[1]); }).map(function (k) { return k[0]; });
     if (goal.children.length) intro.appendChild(goal);
-    intro.appendChild(make("p", "", clickable.length ? fill("hint_click", { what: (clickable.length > 1 ? clickable.slice(0, -1).join(", ")
+    intro.appendChild(make("p", "", VIEW ? S.v_hint : clickable.length ? fill("hint_click", { what: (clickable.length > 1 ? clickable.slice(0, -1).join(", ")
       + S.hint_or : "") + clickable[clickable.length - 1] }) : S.hint_select, "hint"));
     if (chapters > 1) intro.appendChild(context);
     // (Pass 86, T15 a) One panel per chapter holding cards, its nodes moved in, in file order; a chapter with no card joins
@@ -716,7 +907,8 @@ __BODY__
     fold.append(make("summary", "", S.dump_fold), $("dump"));
     $("fin").appendChild(fold);
     finish.append(box, notes, $("remarks"), $("fin"));
-    finish.dataset.name = S.finish;
+    box.hidden = VIEW;  // (planning) nothing to deal with: no « Ce qui reste »
+    finish.dataset.name = fill("finish", { n: 0 });
     main.after(finish);
     main.id = "review";
     // one tab button per panel, in the bar's row; each panel but the last ends on « Suivant : <the next tab's name> »
@@ -736,6 +928,11 @@ __BODY__
         next.dataset.to = String(i + 2);
         panel.appendChild(next);
       }
+    });
+    // (planning) « Carte suivante » on the only card of a page with nothing to validate leads nowhere
+    if (VIEW) panels.forEach(function (panel) {
+      var on = panel.querySelectorAll(".nextcard");
+      if (on.length === 1) on[0].hidden = true;
     });
     // Under the title, only an earlier round's banner: what was written before the first chapter is not shown
     // (owner, 2026-11-03). The bar goes under the objective, above the tabs' panels.
@@ -762,7 +959,7 @@ __BODY__
   // comments (verdict(), Pass 96), never from his words. Its seed: an earlier round's verdict with its words: `ok` (`bon pour
   // moi`), or `fix` (an `à corriger` read on this very version: Pass 65 C1), which opens on « Corriger » pressed.
   each(document.querySelectorAll("section.v"), function (sec) {
-    var v = { id: sec.getAttribute("data-item"), sec: sec, fold: sec.hasAttribute("data-fold"), fp: sec.getAttribute("data-vfp") || "",
+    var v = { id: sec.getAttribute("data-item"), sec: sec, fold: sec.hasAttribute("data-fold"), fp: sec.getAttribute("data-vfp") || "", info: sec.hasAttribute("data-info"),
               seed: sec.hasAttribute("data-seed-verdict") ? { choice: sec.getAttribute("data-seed-verdict"), note: sec.getAttribute("data-seed-note") } : null };
     VS.push(v);
     vById[v.id] = v;
@@ -779,6 +976,24 @@ __BODY__
   var SEEDED = { a: {} };
   function said(s, q) { var a = s.a[q.id] || {}; return (a.choice || "") + "|" + flat(a.note); }
   QS.forEach(function (q) { if (q.seed) SEEDED.a[q.id] = { choice: q.seed.choice, note: q.seed.note }; });
+
+  // (planning) the plannings to validate or to look at, by their item's id, read from the list `build` wrote: {id, box, list (its
+  // entries, in that list's order: dated ones by day then time, then those with no date), statuses, group (the group shown, ""
+  // all), only (the status a narrow screen's menu shows, "" all), hide (the statuses a legend's pastille hides), view (« m »,
+  // « l », "" the one the screen's width gives), month « YYYY-MM » shown, first and last (the months an entry stands in)}; none
+  // of it is kept between two openings
+  var PLANS = {}, atEntry = null;
+  each(document.querySelectorAll("section.v .plan"), function (box) {
+    var p = { id: box.closest("section.v").getAttribute("data-item"), box: box, group: "", only: "", hide: Object.create(null), view: "", drawn: "" };
+    p.list = Array.from(box.querySelectorAll(".pe")).map(function (el) {
+      var d = el.dataset, title = el.querySelector(".pe-title");
+      return { id: d.entry, date: d.date || "", time: d.time || "", group: d.group || "", place: d.place || "", status: d.status || "",
+               colour: d.colour || "", title: title.textContent, day: d.date ? el.closest(".planday").querySelector("h4").textContent : "", el: el };
+    });
+    p.statuses = Array.from(box.querySelectorAll(".planlegend li")).map(function (li) { return { name: li.dataset.status, colour: li.dataset.colour }; });
+    p.groups = p.list.map(function (e) { return e.group; }).filter(function (g, i, all) { return g && all.indexOf(g) === i; });
+    if (p.list.length) PLANS[p.id] = p;
+  });
 
   // ---- what a state says: no screen below, until paint ----
   function ans(s, q) { return s.a[q.id] || {}; }
@@ -829,7 +1044,8 @@ __BODY__
     byNum(QS).forEach(function (q) { var a = ans(s, q); out.push({ id: q.id, line: line(s, q), choice: a.choice || "", note: a.note || "" }); });
     // an item: after the questions, before the comments; its document keeps the verdict (`choice`), the words and (Pass 96)
     // his press (`press`: a comment holding « Corriger » over « Ok » leaves it `ok`)
-    byNum(VS).forEach(function (v) { out.push({ id: v.id, line: vline(s, v), choice: verdict(s, v), note: ans(s, v).note || "", press: pressOf(s, v) }); });
+    // (planning) an item to look at only writes neither
+    byNum(VS).forEach(function (v) { if (!v.info) out.push({ id: v.id, line: vline(s, v), choice: verdict(s, v), note: ans(s, v).note || "", press: pressOf(s, v) }); });
     // a comment's note holds what the page needs to set it again (its mark, its list line)
     comments(s).forEach(function (it) { out.push({ id: it.id, line: cline(it.id, s.c[it.id]), choice: "", note: JSON.stringify(s.c[it.id]) }); });
     byNum(DS).forEach(function (d) {
@@ -926,9 +1142,15 @@ __BODY__
   // its parent's element children, from the page's body down; no b / o / l, no z.
   function isSite(a) { return /^V\d+$/.test(a) && !!$(a + "-frame"); }
   function pathOk(p) { return Array.isArray(p) && p.length > 0 && p.length < 256 && p.every(function (n) { return typeof n === "number" && n === Math.floor(n) && n >= 0; }); }
+  // (planning) A comment on an entry of a planning: e, the entry's id as `build` wrote it; no passage, no place, no second.
+  function entryOf(a, e) {
+    var on = Object.prototype.hasOwnProperty.call(PLANS, a) && typeof e === "string" ? PLANS[a].list.filter(function (x) { return x.id === e; }) : [];
+    return on[0] || null;
+  }
   // where on the image, the video or the web page, as « Mes commentaires » and the window say it
   function spotOf(c) {
     if (c.p) return fill("spot_page", { x: cut(clean(c.x), 70) });
+    if (c.e) return fill("spot_entry", { x: cut(clean(entryOf(c.a, c.e).title), 70) });
     if (!c.z) return fill("spot_sound", { t: clock(c.t) });
     return (c.t === undefined ? S.spot_image : S.spot_video) + (c.z[0] === c.z[2] ? S.spot_point : S.spot_zone) + (c.t === undefined ? "" : fill("spot_at", { t: clock(c.t) })) + place(c.z);
   }
@@ -936,7 +1158,7 @@ __BODY__
   function reqWord(r) { return S.w_req[REQ.indexOf(r)] || r; }
   function anchorWord(a) { return a === "texte" ? S.w_text : a; }
   function cline(id, c) {
-    var out = id + " : " + anchorWord(c.a) + (c.z ? " " + place(c.z, c.t) + " " : isSound(c.a) ? " (" + S.w_at + " " + clock(c.t) + ") " : " « " + excerpt(c.x) + " » ") + reqWord(c.r);
+    var out = id + " : " + anchorWord(c.a) + (c.z ? " " + place(c.z, c.t) + " " : c.e ? " (" + S.w_entry + " " + c.e + ") " : isSound(c.a) ? " (" + S.w_at + " " + clock(c.t) + ") " : " « " + excerpt(c.x) + " » ") + reqWord(c.r);
     if (c.r === "réécrire") out += " → « " + clean(c.n) + " »";
     return out + (flat(c.w) ? DASH + flat(c.w) : "");
   }
@@ -949,7 +1171,7 @@ __BODY__
   function anchorOk(a) { return a === "texte" || /^Q\d+$/.test(a) && !!byId[a] || /^V\d+$/.test(a) && !!vById[a] || /^D\d+$/.test(a) && !!$("d-" + a); }
   // What grammar § 10 refuses in a comment, said as « Enregistrer » says it; "" when its line is one `read` accepts.
   function refusal(c) {
-    if (WORDED.indexOf(c.r) >= 0 && !flat(c.w)) return fill("r_words", { what: c.p ? S.r_page : isSound(c.a) ? S.r_sound : !c.z ? S.r_passage : c.t === undefined ? S.r_image : S.r_video });
+    if (WORDED.indexOf(c.r) >= 0 && !flat(c.w)) return fill("r_words", { what: c.p ? S.r_page : c.e ? S.r_entry : isSound(c.a) ? S.r_sound : !c.z ? S.r_passage : c.t === undefined ? S.r_image : S.r_video });
     if (c.z && c.r === "réécrire") return c.t === undefined ? S.r_image_rewrite : S.r_video_rewrite;
     if (isSound(c.a) && c.r === "réécrire") return S.r_sound_rewrite;
     if (c.r === "réécrire" && !clean(c.n)) return S.r_new_empty;
@@ -958,10 +1180,12 @@ __BODY__
   }
   // A comment kept here or in the database, its shape checked (never a line `read` refuses); the next number goes above it.
   // On an image a place and no passage (on a video, a place and its second); on a sound its second alone (Pass 23); on a web
-  // page an element's text and its path; elsewhere a passage and no place.
+  // page an element's text and its path; on a planning (its own test) an entry it holds; elsewhere a passage and no place.
   function adopt(s, id, c) {
     if (!/^C\d+$/.test(id) || !c || typeof c !== "object" || REQ.indexOf(c.r) < 0 || !anchorOk(c.a) || refusal(c)) return false;
-    if (isSound(c.a) ? "z" in c || "p" in c || !secondOk(c) || flat(c.x)
+    if ("e" in c || Object.prototype.hasOwnProperty.call(PLANS, c.a)) {
+      if (!entryOf(c.a, c.e) || c.r === "réécrire" || "z" in c || "t" in c || "p" in c || flat(c.x)) return false;
+    } else if (isSound(c.a) ? "z" in c || "p" in c || !secondOk(c) || flat(c.x)
       : "z" in c ? !zoneOk(c.z) || !isPic(c.a) || !secondOk(c) : typeof c.x !== "string" || !clean(c.x) || isPic(c.a) || "t" in c) return false;
     if ("p" in c ? !isSite(c.a) || !pathOk(c.p) || "z" in c : isSite(c.a)) return false;
     s.c[id] = c;
@@ -1040,6 +1264,10 @@ __BODY__
         // and words go, it is ticked again (Pass 32, audit 2026-11-08 c A-001)
         DS.forEach(function (d) { if (!raw.df || typeof raw.df !== "object" || raw.df[d.id] !== d.fp) delete state.d[d.id]; });
       }
+      // (planning) the folder built again with « Pour information » put on an item or taken away, its data the same: a stamp covers
+      // what its page asked, so it goes, no line said; a state kept before `info` stands for a page with no item to look at only
+      if ((raw.info || "") !== INFO) state.validated = "";
+      if (!!raw.view !== VIEW) staleStamp = "";  // a send is never said as a validation, nor a validation as a send
     } catch (e) { /* nothing readable: the page starts empty, and store() says whether saving works */ }
     gone();
   }
@@ -1109,6 +1337,8 @@ __BODY__
     items(s).forEach(function (it) { if (it.id !== "valide" && it.line) lines[it.id] = it.line; });
     return listed(lines);
   }
+  // (planning) the items among those lines: each one to validate writes its line, one to look at only none
+  function judged(lines) { return Object.keys(lines).filter(function (k) { return /^V\d+$/.test(k); }).sort().join(","); }
   function listed(o) {
     var out = {};
     Object.keys(o).sort().forEach(function (k) { out[k] = String(o[k]); });
@@ -1226,6 +1456,8 @@ __BODY__
       else if (v.q === "remarque") state.remark = note;
       else if (/^C\d+$/.test(v.q)) { try { adopt(state, v.q, JSON.parse(note)); } catch (e) { /* not a note this page wrote */ } }
       else if (v.q !== "valide") state.d[v.q] = { off: !!choice, note: note };
+      // (planning) a stamp given with other items to look at only (load()), told by the lines it approved: not this page's, left out
+      else if (note && v.lines && judged(v.lines) !== judged(shown(state))) return;
       else if (touched && note) { staleStamp = note; staleWhy = "Réponses"; state.validated = ""; }
       else {
         state.validated = note;
@@ -1253,6 +1485,7 @@ __BODY__
     // (Pass 70; owner 2026-12-15, audit 14 F5) in a window: no saving line over « Valider », the one line there says it all;
     // (audit 2026-12-23 S8) in the bar, that nothing is kept there: he validates before he leaves
     if (chan) text = state.validated ? "" : S.st_window;
+    if (VIEW && !comments(state).length) text = "";  // (planning) nothing to send yet: nothing to say
     ["mode", "fin-mode"].forEach(function (id) {
       $(id).textContent = text;
       $(id).className = !text ? "" : chan ? "say" : red || (dbState === "off" && !storageOk) ? "err" : "";
@@ -1336,7 +1569,7 @@ __BODY__
     var card = byId[id] || vById[id], next = nextCard(id), panel = card.sec.closest('[role="tabpanel"]'), more = panel.querySelector(":scope > .next");
     foldOf(card).open = false;
     if (!next) {
-      if (more) show(+more.getAttribute("data-to"), true);
+      if (more && !more.hidden) show(+more.getAttribute("data-to"), true);
       return;
     }
     byScript[next.id] = 1;
@@ -1383,6 +1616,16 @@ __BODY__
       tab.toggleAttribute("data-left", CARDS.some(function (q) { return PANELS[i].contains(q.sec) && (todo(state, q) || unseen(state, q)); }));
     });
   }
+  // (planning) a page with nothing to validate: its last tab « 💬 Mes commentaires (n) » and the « Suivant » towards it, there
+  // from his first comment on, gone with his last one (the tab before it shown)
+  function paintLast() {
+    var n = comments(state).length, last = PANELS.length - 1, name = fill("finish", { n: n });
+    if (!VIEW) return;
+    PANELS[last].dataset.name = TABS[last].textContent = name;
+    TABS[last].hidden = !n;
+    each(document.querySelectorAll('.next[data-to="' + (last + 1) + '"]'), function (b) { b.textContent = fill("next", { name: name }); b.hidden = !n; });
+    if (!n && !PANELS[last].hidden) show(last, true);
+  }
   function paint() {
     QS.forEach(function (q) {
       var k = kind(state, q), a = ans(state, q), note = $(q.id + "-note"), f = folded(state, q);
@@ -1405,6 +1648,11 @@ __BODY__
       comment.querySelector("summary").textContent = k === "flou" ? S.note_unclear : S.note;
     });
     VS.forEach(function (v) {
+      if (v.info) {  // (planning) looked at only: no verdict, no state word
+        v.sec.toggleAttribute("data-unseen", unseen(state, v));
+        v.sec.className = "v";
+        return;
+      }
       var x = verdict(state, v), a = ans(state, v), note = $(v.id + "-note"), comment = v.sec.querySelector(".comment");
       v.sec.toggleAttribute("data-folded", folded(state, v));
       v.sec.toggleAttribute("data-unseen", unseen(state, v));
@@ -1440,6 +1688,9 @@ __BODY__
     marks();
     pins();
     paintNotes();
+    Object.keys(PLANS).forEach(function (id) { drawPlan(PLANS[id]); });
+    if (atEntry) entryNotes();
+    paintLast();
   }
 
   // ---- the marks: one per comment whose passage is still where it was, its number after it ----
@@ -1450,7 +1701,7 @@ __BODY__
   // definition is an attribute, never text.
   // An item's text is blocks too; its « À vérifier » row is the writer's note to the owner, not the text he validates.
   var BLOCK = "p, li:not(.d), dd, td, th, pre, blockquote, h3.sub, .opt:not(.alt) .txt, .fx, .why";
-  var PAGEWORDS = ".prev, .mootline, .hint, #own > p, .eff, .reco, sup, .v dl, .pichint, .pic, .player, .sitebar, .stage, .verdict, .chgline";
+  var PAGEWORDS = ".prev, .mootline, .hint, #own > p, .eff, .reco, sup, .v dl, .pichint, .pic, .player, .sitebar, .stage, .verdict, .chgline, .plan";
   function blockOf(node) {
     var el = node && (node.nodeType === 1 ? node : node.parentElement), b;
     if (!el || el.closest(PAGEWORDS)) return null;
@@ -1494,7 +1745,7 @@ __BODY__
       parent.normalize();
     });
     comments(state).forEach(function (it) {
-      var r = !state.c[it.id].z && !markOf(it.id) && rangeOf(state.c[it.id]), m = make("mark", "", "", "cm");
+      var r = !state.c[it.id].z && !state.c[it.id].e && !markOf(it.id) && rangeOf(state.c[it.id]), m = make("mark", "", "", "cm");
       if (!r) return;
       m.dataset.c = it.id;
       m.tabIndex = -1;
@@ -1582,21 +1833,250 @@ __BODY__
     list.textContent = "";
     $("notes-title").textContent = fill("notes", { n: all.length });
     $("cempty").hidden = all.length > 0;
-    all.forEach(function (it) {
-      var c = state.c[it.id], li = make("li"), acts = make("div", "", "", "acts"), see = make("button", "", S.see), fix = make("button", "", S.edit), drop = make("button", "", S.drop);
-      var what = asked(c);
-      li.dataset.c = it.id;
-      see.dataset.see = it.id;
-      fix.dataset.edit = it.id;
-      drop.dataset.drop = it.id;
-      // nowhere to go: a passage of the text no longer found (« modifier » stays: its window opens by this line)
-      see.hidden = !markOf(it.id) && c.a === "texte";
-      acts.append(see, fix, drop);
-      li.append(make("span", "", String(num(it.id)), "cnum"), make("span", "", what, "what"),
-        make("span", "", where(c.a) + " · " + (c.z || c.p || isSound(c.a) ? spotOf(c) : fill("quoted", { x: cut(clean(c.x), 70) })), "where"), acts);
-      list.appendChild(li);
+    all.forEach(function (it) { list.appendChild(noteLine(it)); });
+  }
+  // one comment's line; `short`, in its entry's window (planning): neither where it stands nor « voir »
+  function noteLine(it, short) {
+    var c = state.c[it.id], li = make("li"), acts = make("div", "", "", "acts"), see = make("button", "", S.see), fix = make("button", "", S.edit), drop = make("button", "", S.drop);
+    var what = asked(c);
+    li.dataset.c = it.id;
+    see.dataset.see = it.id;
+    fix.dataset.edit = it.id;
+    drop.dataset.drop = it.id;
+    // nowhere to go: a passage of the text no longer found (« modifier » stays: its window opens by this line)
+    see.hidden = short || !markOf(it.id) && c.a === "texte";
+    acts.append(see, fix, drop);
+    li.append(make("span", "", String(num(it.id)), "cnum"), make("span", "", what, "what"),
+      short ? "" : make("span", "", where(c.a) + " · " + (c.z || c.p || c.e || isSound(c.a) ? spotOf(c) : fill("quoted", { x: cut(clean(c.x), 70) })), "where"), acts);
+    return li;
+  }
+
+  // ---- (planning, spec 2026-12-24 § 6) a planning drawn from its static list: the bar and the legend once (planShell()), the
+  // month or the list and « Sans date » again when something shown moved (drawPlan()) ----
+  var narrow = matchMedia("(max-width: 639.98px)");
+  function put(el, o) { Object.keys(o).forEach(function (k) { if (o[k] !== "") el.setAttribute(k, o[k]); }); return el; }
+  function utc(day) { return new Date(day + "T00:00:00Z"); }
+  function dayWord(o, day) { o.timeZone = "UTC"; return new Intl.DateTimeFormat(LANG, o).format(utc(day)); }
+  function step(month, n) { var d = utc(month + "-01"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
+  function menu(cls, label, names, on) {
+    var box = make("label", "", label + " ", cls), pick = make("select");
+    [""].concat(names).forEach(function (n) { var o = make("option", "", n || S.pl_all); o.value = n; pick.appendChild(o); });
+    pick.addEventListener("change", function () { on(pick.value); });
+    box.appendChild(pick);
+    return box;
+  }
+  function planShell(p) {
+    var months = p.list.filter(function (e) { return e.date; }).map(function (e) { return e.date.slice(0, 7); }), now = stamp(new Date()).slice(0, 7);
+    var root = make("div", "", "", "pl"), bar = make("div", "", "", "pl-bar"), nav = make("div", "", "", "pl-nav"), seg = make("div", "", "", "seg");
+    var legend = make("div", "", "", "pl-legend");
+    p.first = months[0] || now;
+    p.last = months[months.length - 1] || now;
+    p.month = now < p.first ? p.first : now > p.last ? p.last : now;
+    p.root = root;
+    p.main = make("div", "", "", "pl-main");
+    function redraw(set) { return function (v) { set(v); drawPlan(p); }; }
+    function button(text, cls, act) { var b = make("button", "", text, cls); b.addEventListener("click", redraw(act)); return b; }
+    p.prev = put(button("‹", "pl-prev", function () { p.month = step(p.month, -1); }), { "aria-label": S.pl_prev, title: S.pl_prev });
+    p.next = put(button("›", "pl-next", function () { p.month = step(p.month, 1); }), { "aria-label": S.pl_next, title: S.pl_next });
+    p.name = put(make("span", "", "", "pl-name"), { "aria-live": "polite" });
+    nav.append(p.prev, p.name, p.next);
+    p.byMonth = button(S.pl_month, "", function () { p.view = "m"; });
+    p.byDay = button(S.pl_list, "", function () { p.view = "l"; });
+    seg.append(p.byMonth, p.byDay);
+    bar.append(nav, seg);
+    if (p.groups.length) bar.append(p.groupMenu = menu("pl-group", p.box.dataset.groupLabel, p.groups, redraw(function (v) { p.group = v; })));
+    if (p.statuses.length) bar.append(p.stateMenu = menu("pl-state", S.pl_status, p.statuses.map(function (s) { return s.name; }), redraw(function (v) { p.only = v; })));
+    bar.append(make("span", "", p.box.querySelector(".planread").textContent, "pl-read"));
+    p.pills = p.statuses.map(function (s) {
+      return put(button(s.name, "", function () { p.hide[s.name] = !p.hide[s.name]; }), { "data-colour": s.colour });
+    });
+    p.pills.forEach(function (b) { legend.appendChild(b); });
+    root.append(bar);
+    if (p.pills.length) root.append(legend);
+    root.append(p.main);
+    p.main.addEventListener("click", function (e) {
+      var open = e.target.closest("[data-open]"), day = e.target.closest("[data-day]");
+      if (open) entryShow(p, entryOf(p.id, open.dataset.open));
+      else if (day) toDay(p, day.dataset.day);
+    });
+    p.box.classList.add("drawn");
+    p.box.appendChild(root);
+  }
+  function countOf(p, e) { return comments(state).filter(function (it) { var c = state.c[it.id]; return c.a === p.id && c.e === e.id; }).length; }
+  // an entry's button: a block of the month (its hour and title, then « group · place »), or a row of the list
+  function entryButton(p, e, block) {
+    var b = put(make("button", "", "", block ? "pl-e" : "pl-r"), { "data-open": e.id, "data-colour": e.colour }), n = countOf(p, e);
+    var meta = [e.group, e.place].filter(Boolean).join(" · "), title = make("span", "", e.title, "pl-title"), one, two;
+    var count = n ? make("span", "", "💬 " + n, "pl-count") : "", line = meta ? make("span", "", meta, "pl-meta") : "";
+    if (block) {
+      one = make("span", "", e.time ? e.time + " " : "", "pl-one");
+      one.appendChild(title);
+      b.append(one);
+      if (e.status) put(b, { "aria-label": [(e.time + " " + e.title).trim(), e.status, meta, n ? "💬 " + n : ""].filter(Boolean).join(", ") });
+      if (meta || n) {
+        two = make("span", "", "", "pl-two");
+        two.append(line, count);
+        b.append(two);
+      }
+    } else {
+      one = make("span", "", "", "pl-what");
+      one.append(title, count);
+      b.append(make("span", "", e.time || "—", "pl-hour"), one, e.status ? make("span", "", e.status, "pl-status") : "", line);
+    }
+    return b;
+  }
+  function drawPlan(p) {
+    if (!p.root) planShell(p);
+    var thin = narrow.matches, list = (p.view || (thin ? "l" : "m")) === "l", today = stamp(new Date()).slice(0, 10), days = {}, loose = [], box, was;
+    // what is shown, as one string: the same, nothing is drawn again (a key typed in a note paints the page)
+    was = JSON.stringify([thin, list, p.month, p.group, p.only, p.hide, today, p.list.map(function (e) { return countOf(p, e); })]);
+    if (was === p.drawn) return;
+    p.drawn = was;
+    p.list.forEach(function (e) {
+      if (p.group && e.group !== p.group || (thin ? p.only && e.status !== p.only : p.hide[e.status])) return;
+      if (!e.date) loose.push(e);
+      else (days[e.date] = days[e.date] || []).push(e);
+    });
+    p.root.classList.toggle("thin", thin);
+    p.name.textContent = dayWord({ month: "long" }, p.month + "-01").replace(/^./, function (x) { return x.toUpperCase(); }) + " " + p.month.slice(0, 4);
+    p.prev.disabled = p.month <= p.first;
+    p.next.disabled = p.month >= p.last;
+    put(p.byMonth, { "aria-pressed": String(!list) });
+    put(p.byDay, { "aria-pressed": String(list) });
+    p.pills.forEach(function (b, i) { put(b, { "aria-pressed": String(!p.hide[p.statuses[i].name]) }); });
+    p.main.textContent = "";
+    p.main.appendChild(list ? listOf(p, days, today) : monthOf(p, days, today, thin));
+    if (p.list.some(function (e) { return !e.date; })) {
+      box = make("section", "", "", "pl-loose");
+      box.appendChild(make("h4", "", fill("pl_nodate", { n: loose.length })));
+      loose.forEach(function (e) { box.appendChild(entryButton(p, e)); });
+      p.main.appendChild(box);
+    }
+  }
+  // the month, Monday first, whole weeks: the days of the months beside it pale and empty; 4 entries a day, then « + n autres »;
+  // on a narrow screen one dot an entry, the day itself pressed
+  function monthOf(p, days, today, thin) {
+    var table = make("table", "", "", "pl-grid"), head = make("tr"), top = make("thead"), body = make("tbody"), d = utc(p.month + "-01"), row, i, day, cell, mine, on, dots;
+    d.setUTCDate(1 - (d.getUTCDay() + 6) % 7);
+    for (i = 0; i < 42; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+      day = d.toISOString().slice(0, 10);
+      if (i < 7) head.appendChild(put(make("th", "", dayWord({ weekday: "short" }, day)), { scope: "col" }));
+      if (i % 7 === 0) {
+        if (i && day.slice(0, 7) > p.month) break;
+        body.appendChild(row = make("tr"));
+      }
+      cell = put(make("td", "", "", (day.slice(0, 7) !== p.month ? "pl-out " : "") + (day === today ? "pl-now" : "")), { "data-date": day });
+      mine = day.slice(0, 7) === p.month && days[day] || [];
+      on = make("span", "", String(d.getUTCDate()), "pl-n");
+      if (thin && mine.length) {
+        dots = make("span", "", "", "pl-dots");
+        mine.forEach(function (e) { dots.appendChild(put(make("span", "", "", "pl-dot"), { "data-colour": e.colour })); });
+        cell.appendChild(put(make("button", "", "", "pl-tap"), { "data-day": day, "aria-label": mine[0].day + " (" + mine.length + ")" })).append(on, dots);
+      } else {
+        cell.appendChild(on);
+        mine.slice(0, 4).forEach(function (e) { cell.appendChild(entryButton(p, e, true)); });
+        if (mine.length > 4) cell.appendChild(put(make("button", "", mine.length === 5 ? S.pl_more_1 : fill("pl_more", { n: mine.length - 4 }), "pl-more"), { "data-day": day }));
+      }
+      row.appendChild(cell);
+    }
+    top.appendChild(head);
+    table.append(top, body);
+    return table;
+  }
+  function listOf(p, days, today) {
+    var out = make("div", "", "", "pl-list"), on = Object.keys(days).filter(function (day) { return day.slice(0, 7) === p.month; }).sort();
+    on.forEach(function (day) {
+      var box = put(make("section"), { "data-date": day }), name = put(make("h4", "", days[day][0].day.replace(/ \d{4}$/, "")), { tabindex: "-1" });
+      if (day === today) name.append(" ", make("span", "", S.pl_today, "now"));
+      box.appendChild(name);
+      days[day].forEach(function (e) { box.appendChild(entryButton(p, e)); });
+      out.appendChild(box);
+    });
+    if (!on.length) out.appendChild(make("p", "", p.list.some(function (e) { return e.date; }) ? S.pl_none : S.pl_nodated, "empty"));
+    return out;
+  }
+  // the list at that day
+  function toDay(p, day) {
+    p.view = "l";
+    drawPlan(p);
+    var box = p.main.querySelector('.pl-list [data-date="' + day + '"]');
+    box.scrollIntoView({ block: "start" });
+    box.querySelector("h4").focus({ preventScroll: true });
+  }
+  narrow.addEventListener("change", function () { Object.keys(PLANS).forEach(function (id) { drawPlan(PLANS[id]); }); });
+  function buttonOf(p, e) { return Array.from(p.main.querySelectorAll("[data-open]")).filter(function (b) { return b.dataset.open === e.id; })[0]; }
+  // « voir » on an entry's comment: the filters cleared, its month shown, its window opened
+  function seeEntry(a, id) {
+    var p = PLANS[a], e = entryOf(a, id), at;
+    p.group = p.only = "";
+    p.hide = Object.create(null);
+    if (p.groupMenu) p.groupMenu.querySelector("select").value = "";
+    if (p.stateMenu) p.stateMenu.querySelector("select").value = "";
+    if (e.date) p.month = e.date.slice(0, 7);
+    drawPlan(p);
+    go($("v-" + a));
+    at = buttonOf(p, e);
+    if (at) at.scrollIntoView({ block: "center" });
+    entryShow(p, e);
+  }
+  // an entry's window: its fields (an absent one has no row), its text, images and link as `build` wrote them, its comments
+  function entryShow(p, e) {
+    var w = $("pwin"), body = $("pw-body"), rows = make("dl"), at = buttonOf(p, e) || p.box;
+    atEntry = { p: p, e: e };
+    $("pw-title").textContent = e.title;
+    body.textContent = "";
+    if (e.status) body.appendChild(put(make("span", "", e.status, "pl-pill"), { "data-colour": e.colour }));
+    [[S.pl_date, e.date ? e.day + (e.time ? S.when_at + e.time : "") : S.pl_undated + (e.time ? " · " + e.time : "")],
+      [p.box.dataset.groupLabel, e.group], [p.box.dataset.placeLabel, e.place]].forEach(function (f) {
+      var row = make("div");
+      if (!f[1]) return;
+      row.append(make("dt", "", f[0]), make("dd", "", f[1]));
+      rows.appendChild(row);
+    });
+    body.appendChild(rows);
+    each(e.el.querySelectorAll(".pe-text, .pe-imgs, .pe-link"), function (el) { body.appendChild(el.cloneNode(true)); });
+    body.appendChild(make("ul", "pw-list"));
+    entryNotes();
+    $("cbtn").hidden = true;
+    tipHide();
+    w.style.position = "";
+    w.showModal();
+    w.scrollTop = 0;
+    // in a frame as tall as the page (openWin(), m14): by the entry, brought on his screen
+    if (chan) {
+      w.style.cssText = "position: absolute; margin: 0 auto; bottom: auto; top: "
+        + (scrollY + Math.max(16, Math.min(at.getBoundingClientRect().top, innerHeight - w.offsetHeight - 16))) + "px;";
+      w.scrollIntoView({ block: "nearest" });
+    }
+  }
+  function entryNotes() {
+    var list = $("pw-list"), at = atEntry;
+    list.textContent = "";
+    comments(state).forEach(function (it) { var c = state.c[it.id]; if (c.a === at.p.id && c.e === at.e.id) list.appendChild(noteLine(it, true)); });
+    list.hidden = !list.children.length;
+  }
+  // the window itself, made on a page holding a planning (another page's markup stays as it was)
+  function entryWindow() {
+    var w = put(make("dialog", "pwin"), { "aria-labelledby": "pw-title" }), head = make("div", "", "", "cw-head"), row = make("div", "", "", "row");
+    var no = make("button", "pw-no", S.pl_close), x = put(make("button", "pw-x", "×"), { "aria-label": S.pl_close, title: S.pl_close });
+    var cm = make("button", "pw-cm", S.pl_comment, "primary");
+    head.append(make("h2", "pw-title"), x);
+    row.append(no, cm);
+    w.append(head, make("div", "pw-body"), row);
+    $("cwin").before(w);
+    [no, x].forEach(function (b) { b.addEventListener("click", function () { w.close(); }); });
+    cm.addEventListener("click", function () {
+      if (atEntry) openWin({ a: atEntry.p.id, e: atEntry.e.id, x: "", box: cm.getBoundingClientRect() });
+    });
+    // closed: emptied (no copy of an image stays), the focus back on the entry
+    w.addEventListener("close", function () {
+      var at = atEntry && buttonOf(atEntry.p, atEntry.e);
+      atEntry = null;
+      $("pw-body").textContent = "";
+      if (at) at.focus({ preventScroll: true });
     });
   }
+  if (Object.keys(PLANS).length) entryWindow();
 
   // ---- the owner's gestures ----
   function setAnswer(id, patch) {
@@ -1880,7 +2360,7 @@ __BODY__
   function chip(k) {
     $("cw-q").checked = k === "question";
     // « Nouveau texte » while unticked, on a passage or a web page's element: none on a place or a second
-    $("cw-new-box").hidden = k !== "modification" || !cur || !!cur.z || !!cur.s;
+    $("cw-new-box").hidden = k !== "modification" || !cur || !!cur.z || !!cur.s || !!cur.e;
     $("cw-why").hidden = true;
   }
   $("cw-q").addEventListener("change", function () { chip(winKind()); });
@@ -1896,7 +2376,7 @@ __BODY__
     $("cbtn").hidden = true;
     tipHide();
     $("cw-title").textContent = fill("comment_n", { n: c ? num(p.id) : state.cn });
-    $("cw-where").textContent = where(p.a) + " · " + (p.z || p.p || p.s ? spotOf(p) : fill("quoted", { x: cut(clean(p.x), 70) }));
+    $("cw-where").textContent = where(p.a) + " · " + (p.z || p.p || p.s || p.e ? spotOf(p) : fill("quoted", { x: cut(clean(p.x), 70) }));
     chip(c && c.r === "question" ? "question" : "modification");
     $("cw-new").value = c && c.r === "réécrire" ? c.n : p.x;
     $("cw-words").value = c ? c.w || "" : "";
@@ -1927,7 +2407,7 @@ __BODY__
     if (p.p && !pathOk(p.p)) { $("cwin").close(); return; }
     // (Pass 55) the kind -> grammar § 10's word: ticked -> question; unticked -> réécrire when the new text
     // differs from the passage as refusal() compares them (spaces and line breaks aside; emptied = unchanged), else changer
-    var text = !p.z && !p.s, n = text ? $("cw-new").value : "", w = $("cw-words").value;
+    var text = !p.z && !p.s && !p.e, n = text ? $("cw-new").value : "", w = $("cw-words").value;
     var same = !text || !clean(n) || clean(n) === clean(p.x) || clean(n) === excerpt(p.x);
     // (Pass 58, seventh audit F4) a comment opened as `ajouter` or `supprimer` (kept by a page built before Pass 55), its
     // new text unchanged: its word kept, whatever its words (an `ajouter` emptied of words refused as a `changer` is)
@@ -1936,6 +2416,7 @@ __BODY__
     if (r === "question" && !flat(w)) why = S.r_question;
     if ((r === "changer" || r === "ajouter") && !flat(w)) why = text ? S.r_change_text : S.r_change;
     var c = p.z ? { a: p.a, r: r, x: "", n: "", w: w, z: p.z }
+      : p.e ? { a: p.a, r: r, x: "", n: "", w: w, e: p.e }  // an entry's (planning)
       : p.s ? { a: p.a, r: r, x: "", n: "", w: w, t: p.t }  // a sound's (Pass 23): its second alone
       : p.p ? { a: p.a, r: r, x: p.x, n: r === "réécrire" ? n : "", w: w, p: p.p }  // a web page's element
       : { a: p.a, r: r, x: p.x, n: r === "réécrire" ? n : "", w: w, b: p.b, o: p.o, l: p.l };
@@ -1960,7 +2441,7 @@ __BODY__
   // (Pass 56) A saved comment's window: back on its mark or pin (« modifier » in « ✅ Validation »: that button, painted again); after
   // « Supprimer », on its card or decision.
   $("cwin").addEventListener("close", function () {
-    var home = cur && cur.list ? $("clist").querySelector('[data-edit="' + cur.id + '"]')
+    var home = atEntry ? $("pw-cm") : cur && cur.list ? $("clist").querySelector('[data-edit="' + cur.id + '"]')
       : saved ? markOf(saved) || pinOf(saved) || trackPinOf(saved) : cur && cur.home;  // a sound's: its pin on the track
     if (home && !home.isConnected) home = cur.card;
     if (cur && cur.tmp) cur.tmp.remove();
@@ -1974,6 +2455,7 @@ __BODY__
   // On a web page: « Commentaires » first, the card open and the frame laid out, then its pin while its element is shown.
   function see(id) {
     var c = state.c[id], s = c.p && SITES[c.a], pin;
+    if (c.e) { seeEntry(c.a, c.e); return; }
     if ((c.z || isSound(c.a)) && VIDS[c.a]) seekTo(c.a, c.t);  // a video's or a sound's (Pass 23) second first, paused
     if (s) {
       setMode(s, "c");
@@ -2000,7 +2482,7 @@ __BODY__
   function edit(id, at, list) {
     if (!state.c[id] || $("cwin").open) return;
     var c = state.c[id];
-    openWin({ id: id, a: c.a, x: c.x || "", z: c.z, t: c.t, s: isSound(c.a), p: c.p, b: c.b, o: c.o, l: c.l, list: list,
+    openWin({ id: id, a: c.a, x: c.x || "", z: c.z, t: c.t, s: isSound(c.a), p: c.p, e: c.e, b: c.b, o: c.o, l: c.l, list: list,
               home: at, card: at.closest("section.q, section.v, li.d"), box: (list ? at.closest("li") : at).getBoundingClientRect() });
   }
   document.addEventListener("click", function (e) {
@@ -2013,7 +2495,7 @@ __BODY__
     if (t.id === "cw-drop" && cur && cur.id) { drop(cur.id); $("cwin").close(); }
     if (t.hasAttribute("data-see")) see(t.getAttribute("data-see"));
     if (t.hasAttribute("data-edit")) edit(t.getAttribute("data-edit"), t, true);
-    if (t.hasAttribute("data-drop")) drop(t.getAttribute("data-drop"));
+    if (t.hasAttribute("data-drop")) { drop(t.getAttribute("data-drop")); if (atEntry) $("pw-cm").focus(); }
     // a mark inside a <label> (a choice's or an own decision's text): the click's default action would answer or untick
     // (Pass 85) a glossary word inside a mark shows its definition, never the comment's window
     if (m && state.c[m.dataset.c] && !t.closest(".tip")) { e.preventDefault(); edit(m.dataset.c, m); }

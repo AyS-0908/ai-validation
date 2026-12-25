@@ -118,12 +118,14 @@ EFFORT_TEXT = "aucun / petite correction / gros chantier, optionally followed by
 OWN_SECTION = "ce que je decide seul"
 REGISTER_SECTION = "registre des decisions"
 # An item to validate (references/grammar.md § 11): label key -> (rank in the fixed order, label as the grammar writes it)
-ITEM_LABELS = {"fichier": (0, "Fichier"), "a verifier": (1, "À vérifier"), "votre verdict": (2, "Votre verdict")}
-ITEM_REQUIRED = ("fichier", "votre verdict")
+# (planning) `Pour information` in the place of `Votre verdict`: a planning looked at only, no verdict asked (check_item())
+ITEM_LABELS = {"fichier": (0, "Fichier"), "a verifier": (1, "À vérifier"), "votre verdict": (2, "Votre verdict"),
+               "pour information": (2, "Pour information")}
+ITEM_REQUIRED = ("fichier",)
 # the label `read` writes under an item's verdict: the item's own fingerprint when it was given (Pass 21, audit A-001)
 ITEM_MARK = "empreinte"
 MARK_RE = re.compile(r"^[0-9a-f]{16}$")
-ITEM_ORDER = "Fichier, À vérifier (optional), Votre verdict"
+ITEM_ORDER = "Fichier, À vérifier (optional), Votre verdict (or Pour information, on a planning shown to look at only)"
 ITEM_KINDS = (".md", ".txt")
 ITEM_WORDS = 2000
 # An image to validate (grammar § 11): its extension -> the kind its bytes must be, as the page's `data:` address names it.
@@ -231,10 +233,26 @@ DOCTYPE_RE = re.compile(r"<!doctype[^>]*>", re.I)
 # a tag's name ends only at the tokenizer's white space, `/` or `>` (never at Python's wider `\s`: a vertical tab, a no-break
 # space; Pass 21 audit A-001)
 OPEN_TAG_RE = re.compile(r"<(html|head)(?=[ \t\n\f\r/>])", re.I)
+# A planning (references/planning.md): a .json data file of entries with a date, shown as a calendar; at most 2 MB. The colours a
+# status may have, those given to a status that has none (then `grey`), and the count of entries from which `build` says it is long
+PLAN_KIND = ".json"
+PLAN_BYTES = 2 * 1024 * 1024
+PLAN_COLOURS = ("green", "blue", "amber", "red", "violet", "grey", "dim")
+PLAN_DEFAULTS = ("blue", "green", "amber", "violet", "red")
+PLAN_LONG = 300
+PLAN_KEYS = ("type", "read_at", "labels", "statuses", "entries")
+PLAN_LABELS = ("group", "place")
+PLAN_ENTRY = ("title", "id", "date", "time", "group", "place", "status", "text", "images", "link")
+PLAN_FAULTS = 20  # the mistakes of one data file named in one run; the rest is counted
+ONE_LINE_RE = re.compile("[^\\n\\r\\v\\f\\x85\\u2028\\u2029]*")
+PLAN_ID_RE = re.compile("[^()«»]{1,64}")
+PLAN_DATE_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+PLAN_TIME_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+PLAN_LINK_RE = re.compile(r"https?://\S.*")
 # the page itself: at most 16,000,000 bytes (a Claude artifact page's limit), weighed before page.html is written
 PAGE_BYTES = 16_000_000
 KINDS_TEXT = (f"a .md or .txt file, or a {IMAGE_TEXT} image, or a {VIDEO_TEXT} video, or a {SOUND_TEXT} sound, or a {WEB_TEXT} "
-              f"web page")
+              f"web page, or a {PLAN_KIND} planning")
 # the files of a validation folder that `build` and `read` write: never an item's text (its fingerprint would move)
 CHAT_NAME = "page.chat.html"  # `build --chat`
 OWN_FILES = (FILE_NAME, ANSWERS_NAME, PAGE_NAME, JOB_NAME, CHAT_NAME)
@@ -865,7 +883,9 @@ def check_item(v, folder, fail, note):
     """Checks of one item to validate (grammar § 11). Fills v['seen'], v['verdict'] (the value of `Votre
     verdict`), v['text'], the text of its file, line ends folded to LF, v['image'], (its kind, its bytes) for an image,
     v['video'], the same for a video, v['sound'], the same for a sound (Pass 23), and v['page'], (its text, its bytes) for a
-    web page (each None when it is not read: no folder given, a refused file, or a file of another kind)."""
+    web page (each None when it is not read: no folder given, a refused file, or a file of another kind). (planning) Fills
+    v['info'] too: `Pour information` stands in the place of `Votre verdict`, a planning looked at only, which no verdict and
+    no `Empreinte` ever follows; and v['planning'], what read_planning() read of a data file."""
     vid = v["id"]
     voc = VOCAB[v.get("lang", "fr")]  # (English words, 2026-12-18) its labels and verdicts in the file's words only
     top, top_label, seen = -1, "", {}
@@ -893,8 +913,23 @@ def check_item(v, folder, fail, note):
     for k in ITEM_REQUIRED:
         if k not in seen:
             fail(v["line"], f"{vid}: label « {voc.item_shown[k]} » is missing - expected labels: {voc.item_order}")
+    if "votre verdict" not in seen and "pour information" not in seen:
+        fail(v["line"], f"{vid}: label « {voc.item_shown['votre verdict']} » is missing - expected labels: {voc.item_order}")
     v["seen"], v["text"], v["image"], v["video"], v["sound"], v["page"], v["file"] = seen, None, None, None, None, None, ""
-    v["was"] = None
+    v["was"], v["planning"] = None, None
+    info = seen.get("pour information")
+    v["info"] = bool(info) and "votre verdict" not in seen
+    if info:
+        shown, said = voc.item_shown["pour information"], info["value"].strip("*_` ")
+        if not v["info"]:
+            fail(info["line"], f"{vid}: « {shown} » and « {voc.item_shown['votre verdict']} » are both written - expected one: "
+                               f"« {voc.item_shown['votre verdict']} » asks his approval, « {shown} » only shows the planning")
+        elif key(said) != voc.yes:
+            fail(info["line"], f"{vid}: « {shown} » holds « {said or '(nothing)'} » - expected `{voc.yes}` (or the label "
+                               f"« {voc.item_shown['votre verdict']} » in its place)")
+        if v["info"] and ITEM_MARK in seen:
+            note(seen.pop(ITEM_MARK)["line"], f"{vid}: « {voc.mark} » under an item shown for information, where no verdict is "
+                                              f"asked: ignored")
     v["verdict"] = seen["votre verdict"]["value"] if "votre verdict" in seen else ""
     if v["verdict"] and not voc.verdict_re.match(unicodedata.normalize("NFC", v["verdict"])):
         fail(seen["votre verdict"]["line"], f"{vid}: « {voc.item_shown['votre verdict']} » holds no verdict the page "
@@ -909,7 +944,8 @@ def check_item(v, folder, fail, note):
 
     if not name:
         return bad(f"names no file - expected the name of a .md or .txt file, or of a {IMAGE_TEXT} image, or of a "
-                   f"{VIDEO_TEXT} video, or of a {SOUND_TEXT} sound, or of a {WEB_TEXT} web page, in the folder of {FILE_NAME}")
+                   f"{VIDEO_TEXT} video, or of a {SOUND_TEXT} sound, or of a {WEB_TEXT} web page, or of a {PLAN_KIND} "
+                   f"planning, in the folder of {FILE_NAME}")
     if any(c in name for c in ("/", "\\", ":")) or name.startswith(".."):
         return bad(f"« {name} » is a path - expected a file name alone (no slash, backslash, `..` or drive): "
                    f"the file stands in the folder of {FILE_NAME}")
@@ -917,6 +953,9 @@ def check_item(v, folder, fail, note):
         return bad(f"names « {name} », a file that build or read writes - expected the text to validate in a file of "
                    f"its own (the page's fingerprint would move after every read)")
     ext = os.path.splitext(name)[1].lower()
+    if info and ext != PLAN_KIND:
+        fail(info["line"], f"{vid}: « {voc.item_shown['pour information']} » is written on « {name} », which is no planning - "
+                           f"expected « {voc.item_shown['votre verdict']} », or a {PLAN_KIND} planning (references/planning.md)")
     if ext == ".svg":
         return bad(f"names « {name} », an SVG drawing - expected a {IMAGE_TEXT} image (an SVG can carry a script)")
     if ext in VIDEO_OTHER:
@@ -924,7 +963,7 @@ def check_item(v, folder, fail, note):
     if ext in SOUND_OTHER:
         return bad(f"names « {name} », a {ext} sound, a kind this page does not take - expected a {SOUND_TEXT} sound")
     if ext not in ITEM_KINDS and ext not in IMAGE_KINDS and ext not in VIDEO_KINDS and ext not in SOUND_KINDS \
-            and ext not in WEB_KINDS:
+            and ext not in WEB_KINDS and ext != PLAN_KIND:
         return bad(f"names « {name} », a file of another kind - expected {KINDS_TEXT}")
     if folder is None:
         return
@@ -941,12 +980,14 @@ def check_item(v, folder, fail, note):
             # from the file system)
             data = (f.read(IMAGE_BYTES + 1) if ext in IMAGE_KINDS else f.read(VIDEO_BYTES + 1) if ext in VIDEO_KINDS
                     else f.read(SOUND_BYTES + 1) if ext in SOUND_KINDS else f.read(WEB_BYTES + 1) if ext in WEB_KINDS
-                    else f.read())
+                    else f.read(PLAN_BYTES + 1) if ext == PLAN_KIND else f.read())
             size = os.fstat(f.fileno()).st_size
     except OSError as ex:
         return bad(f"names « {name} », which cannot be read ({ex.strerror}) - expected a readable "
                    + ("image" if ext in IMAGE_KINDS else "video" if ext in VIDEO_KINDS else "sound" if ext in SOUND_KINDS
-                      else "web page" if ext in WEB_KINDS else "text file"))
+                      else "web page" if ext in WEB_KINDS else "planning" if ext == PLAN_KIND else "text file"))
+    if ext == PLAN_KIND:
+        return read_planning(v, folder, data, size, bad, lambda why: note(line, f"{vid}: « {name} »: {why}"))
     if ext in WEB_KINDS:
         # a web page (Pass 18): its own text in UTF-8, holding a tag only a web page holds; an image or a video under its
         # name said by what its bytes are
@@ -1026,6 +1067,211 @@ def check_item(v, folder, fail, note):
         note(line, f"{vid}: « {name} » holds {count} words - expected at most {ITEM_WORDS}: the owner reads it whole")
 
 
+def said_value(x):
+    """A value of a data file as a refusal quotes it: its JSON, one line, cut at 60 characters."""
+    s = json.dumps(x, ensure_ascii=False)
+    return s if len(s) <= 60 else s[:59] + "…"
+
+
+def real_day(text):
+    """Whether a text is a real date, `YYYY-MM-DD`."""
+    m = PLAN_DATE_RE.fullmatch(text)
+    try:
+        return bool(m) and bool(datetime.date(*(int(x) for x in m.groups())))
+    except ValueError:
+        return False
+
+
+def plan_image(folder, name):
+    """One image a planning names -> (its kind, its bytes, ""), or (None, None, the reason `build` cannot take it): said on
+    a `planning Vnn:` line, never a refusal (the calling skill's text cannot fix it)."""
+    want = IMAGE_KINDS.get(os.path.splitext(name)[1].lower())
+    if not want:
+        return None, None, f"a kind the page does not show (expected {IMAGE_TEXT})"
+    full = os.path.join(folder, name)
+    if not os.path.isfile(full):
+        return None, None, f"no file of this name beside {FILE_NAME}"
+    if os.path.normcase(os.path.dirname(os.path.realpath(full))) != os.path.normcase(os.path.realpath(folder)):
+        return None, None, f"a link to a file outside the folder of {FILE_NAME}"
+    try:
+        with open(full, "rb") as f:
+            data, size = f.read(IMAGE_BYTES + 1), os.fstat(f.fileno()).st_size
+    except OSError as ex:
+        return None, None, f"cannot be read ({ex.strerror})"
+    if not data:
+        return None, None, "empty (0 bytes)"
+    if len(data) > IMAGE_BYTES:
+        return None, None, f"{size:,} bytes, over 2 MB"
+    if image_kind(data) != want:
+        return None, None, f"its bytes are {bytes_said(data)}, not a {IMAGE_NAMES[want]} image"
+    return want, data, ""
+
+
+def read_planning(v, folder, data, size, bad, note):
+    """The data file of a planning (references/planning.md), judged whole: `bad(why)` for each mistake (PLAN_FAULTS at most,
+    then their count), `note(why)` for what is ignored. A correct file fills v['planning']: "read_at"; "labels" (the
+    defaults given in the page's language); "statuses", the legend [(name, colour)]: the used ones of `statuses` in its
+    order, then the others by their first entry in the file, a colour given by default; "entries" in the order shown (by
+    date, then by time, none first, then as in the file; no date last), each with every field ("" when absent) and its
+    images; "info", the `planning Vnn:` lines (those of the images first: "missed" of them); "hash", its share of the
+    item's fingerprint, `read_at` and the unknown keys left out."""
+    vid, t = v["id"], PAGE_TEXT[v.get("lang", "fr")]
+    what = f"names « {v['file']} »"
+    if len(data) > PLAN_BYTES:
+        return bad(f"{what}, {size:,} bytes - expected a planning of at most 2 MB ({PLAN_BYTES:,} bytes)")
+    try:
+        top = json.loads(data.decode("utf-8-sig"))
+        json.dumps(top, ensure_ascii=False).encode("utf-8")
+    except UnicodeDecodeError as ex:
+        return bad(f"{what}, which is not UTF-8 (byte {ex.start}) - expected a data file in UTF-8")
+    except UnicodeEncodeError:
+        return bad(f"{what}, which holds half a character (a lone \\ud800-\\udfff code) - expected whole characters")
+    except (ValueError, RecursionError) as ex:
+        return bad(f"{what}, which is not JSON ({ex}) - expected one JSON object (references/planning.md)")
+    if not isinstance(top, dict):
+        return bad(f"{what}, which is not one JSON object - expected the data file of references/planning.md")
+    faults, notes = [], []
+
+    def blank(x):
+        return x is None or isinstance(x, str) and not x.strip()
+
+    def line_in(at, k, x, most):
+        """A one-line text of a key, or "" and its mistake named."""
+        if not isinstance(x, str) or not ONE_LINE_RE.fullmatch(x):
+            faults.append(f"{at}`{k}` holds {said_value(x)} - expected a text on one line")
+        elif len(x) > most:
+            faults.append(f"{at}`{k}` holds {len(x)} characters - expected at most {most}")
+        else:
+            return x
+        return ""
+
+    for k, want in (("type", '"planning"'), ("read_at", "when its source was read: a real `YYYY-MM-DD HH:MM`"), ("entries", "an array of entries")):
+        if k not in top:
+            faults.append(f"`{k}` is missing - expected {want}")
+    if "type" in top and top["type"] != "planning":
+        faults.append(f"`type` holds {said_value(top['type'])} - expected \"planning\"")
+    read_at = top.get("read_at")
+    day, _, clock = read_at.partition(" ") if isinstance(read_at, str) else ("", "", "")
+    if "read_at" in top and not (real_day(day) and PLAN_TIME_RE.fullmatch(clock)):
+        faults.append(f"`read_at` holds {said_value(read_at)} - expected when its source was read: a real `YYYY-MM-DD HH:MM`")
+    groups = {}
+    for k in ("labels", "statuses"):
+        groups[k] = None if blank(top.get(k)) else top[k]
+        if groups[k] is not None and not isinstance(groups[k], dict):
+            faults.append(f"`{k}` holds {said_value(groups[k])} - expected an object")
+            groups[k] = None
+    labels = {k: line_in("`labels`: ", k, groups["labels"][k], 24) for k in PLAN_LABELS if not blank((groups["labels"] or {}).get(k))}
+    for name, colour in (groups["statuses"] or {}).items():
+        if colour not in PLAN_COLOURS:
+            faults.append(f"`statuses`: {said_value(name)} holds {said_value(colour)} - expected one of {', '.join(PLAN_COLOURS)}")
+    entries = top.get("entries", [])
+    if not isinstance(entries, list):
+        faults.append(f"`entries` holds {said_value(entries)} - expected an array")
+        entries = []
+    out, canon, ids, unknown = [], [], {}, {}
+    for rank, raw in enumerate(entries, 1):
+        who = f"entry {rank}"
+        if not isinstance(raw, dict):
+            faults.append(f"{who}: holds {said_value(raw)} - expected one object")
+            continue
+        given = {k: raw[k] for k in PLAN_ENTRY if k in raw and (k == "title" or not blank(raw[k]))}
+        eid = given.get("id", f"#{rank}")
+        if "id" in given:
+            eid = str(eid) if type(eid) is int and 0 <= eid < 10 ** 64 else unicodedata.normalize("NFC", eid) if isinstance(eid, str) else ""
+            if not PLAN_ID_RE.fullmatch(eid) or eid != eid.strip() or eid.startswith("#") \
+                    or any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in eid):
+                faults.append(f"{who}: `id` holds {said_value(raw['id'])} - expected 1 to 64 characters, none of ( ) « » nor a control "
+                              f"character, no space at its ends, not opening on `#`; or a whole number, 0 or more")
+            else:
+                who += f" ({eid})"
+                if eid in ids:
+                    faults.append(f"{who}: `id` is already used by entry {ids[eid]} - expected one id per entry")
+                ids.setdefault(eid, rank)
+        at, e = f"{who}: ", {"id": eid, "rank": rank, "images": []}
+        for k in raw:
+            if k not in PLAN_ENTRY:
+                unknown.setdefault(k, []).append(who)
+        if "title" not in given:
+            faults.append(f"{at}`title` is missing - expected its title, on one line")
+        elif isinstance(given["title"], str) and blank(given["title"]):
+            faults.append(f"{at}`title` holds {said_value(given['title'])} - expected its title, on one line")
+        for k, most in (("title", 200), ("group", 60), ("place", 60), ("status", 60)):
+            e[k] = line_in(at, k, given[k], most) if k in given else ""
+        for k, fits, want in (
+                ("date", lambda x: isinstance(x, str) and real_day(x), "a real date, `YYYY-MM-DD`"),
+                ("time", lambda x: isinstance(x, str) and PLAN_TIME_RE.fullmatch(x), "a time, `HH:MM`, 00:00 to 23:59"),
+                ("text", lambda x: isinstance(x, str), "a text"),
+                ("link", lambda x: isinstance(x, str) and ONE_LINE_RE.fullmatch(x) and PLAN_LINK_RE.fullmatch(x),
+                 "an address starting `http://` or `https://`, on one line")):
+            e[k] = given.get(k, "")
+            if k in given and not fits(given[k]):
+                faults.append(f"{at}`{k}` holds {said_value(given[k])} - expected {want}")
+        names = given.get("images", [])
+        if not isinstance(names, list):
+            faults.append(f"{at}`images` holds {said_value(names)} - expected an array of file names")
+            names = []
+        for name in names:
+            if not isinstance(name, str) or blank(name) or any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in name):
+                faults.append(f"{at}`images` holds {said_value(name)} - expected the name of a file")
+            elif any(c in name for c in ("/", "\\", ":")) or name.startswith(".."):
+                faults.append(f"{at}`images` holds {said_value(name)}, a path - expected a file name alone, in the folder of {FILE_NAME}")
+            else:
+                e["images"].append({"name": name, "kind": None, "data": None, "why": "", "out": False})
+        out.append(e)
+        canon.append({**given, "id": eid})
+    if faults:
+        for why in faults[:PLAN_FAULTS]:
+            bad(f"{what}: {why}")
+        if len(faults) > PLAN_FAULTS:
+            bad(f"{what}: {len(faults) - PLAN_FAULTS} more mistake(s) of this file, not listed - fix those above, then run it again")
+        return None
+
+    def first(whos):
+        return whos[0] + (f" and {len(whos) - 1} other(s)" if len(whos) > 1 else "")
+
+    for at, held, known in (("", top, PLAN_KEYS), ("`labels`: ", groups["labels"] or {}, PLAN_LABELS)):
+        notes += [f"{at}`{said_value(k)[1:-1]}` is a key the format does not know: ignored" for k in held if k not in known]
+    notes += [f"{first(whos)}: `{said_value(k)[1:-1]}` is a key the format does not know: ignored" for k, whos in unknown.items()]
+    using = {}  # each status used -> its entries, by its first one in the file
+    for e in out:
+        if e["status"]:
+            using.setdefault(e["status"], []).append(f"entry {e['rank']}" + ("" if e["id"].startswith("#") else f" ({e['id']})"))
+    listed = groups["statuses"] or {}
+    notes += [f"status {said_value(s)} of `statuses` is used by no entry" for s in listed if s not in using]
+    if groups["statuses"] is not None:
+        notes += [f"status {said_value(s)} ({first(whos)}) is not in `statuses`: a colour is given to it" for s, whos in using.items() if s not in listed]
+    for why in notes:
+        note(why)
+    bare = [s for s in using if s not in listed]
+    colours = {s: listed[s] for s in listed if s in using}
+    colours.update((s, (PLAN_DEFAULTS + ("grey",) * len(bare))[n]) for n, s in enumerate(bare))
+    held, info = {}, []
+    for e in out:
+        e["colour"] = colours.get(e["status"], "")
+        for i in e["images"]:
+            if i["name"] not in held:
+                kind, raw, why = plan_image(folder, i["name"])
+                held[i["name"]] = kind, raw, why, "absent" if raw is None else hashlib.sha256(raw).hexdigest()
+            i["kind"], i["data"], i["why"] = held[i["name"]][:3]
+            if i["why"]:
+                info.append(f"planning {vid}: image not shown: {e['id']}: {i['name']}: {i['why']}")
+    missed = len(info)
+    if not out:
+        info.append(f"planning {vid}: no entry")
+    elif len(out) > PLAN_LONG:
+        info.append(f"planning {vid}: {len(out)} entries (a long page)")
+    if len(bare) > len(PLAN_DEFAULTS) + 1:
+        info.append(f"planning {vid}: {len(bare)} statuses with no colour given: the 6th and the later ones share grey")
+    shape = {"labels": {k: groups["labels"][k] for k in labels}, "statuses": [[s, c] for s, c in listed.items()], "entries": canon}
+    images = [[i["name"], held[i["name"]][3]] for e in out for i in e["images"]]
+    v["planning"] = {
+        "read_at": read_at, "labels": {k: labels.get(k) or t["plan_" + k] for k in PLAN_LABELS}, "statuses": list(colours.items()),
+        "entries": sorted(out, key=lambda e: (not e["date"], (e["date"], e["time"]) if e["date"] else ("", ""), e["rank"])),
+        "info": info, "missed": missed,
+        "hash": hashlib.sha256(json.dumps([shape, images], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()}
+    return None
+
+
 # (English words, Task 3, spec § Mismatch warning) everyday words that say a text's language. The spec's lists, but for
 # `la`, `que`, `le` and `les`, left out of the French one: Spanish, Italian or Portuguese write them too, and a text in a
 # third language trips neither list
@@ -1103,7 +1349,7 @@ def lint(text, folder=None):
         if said and not MARK_RE.match(said):
             note(mark["line"], f"{v['id']}: « {voc.mark} » holds « {said} », no fingerprint `read` writes - expected 16 "
                                f"hexadecimal digits, or no such line: the verdict is read as written")
-        elif said and said != v["fp"] and (v["text"] or v["image"] or v["video"] or v["sound"] or v["page"]) is not None \
+        elif said and said != v["fp"] and (v["text"] or v["image"] or v["video"] or v["sound"] or v["page"] or v["planning"]) is not None \
                 and (voc.verdict_re.match(unicodedata.normalize("NFC", v["verdict"])) or [None, ""])[1] == voc.ok:
             v["stale"] = True
             note(mark["line"], f"{v['id']}: « {voc.ok} » was given on another version of it ({voc.mark} {said}, now "
@@ -1239,7 +1485,8 @@ def lint(text, folder=None):
                            f"never a title, an item's text or `code`): its definition is shown nowhere - expected a glossary "
                            f"of words the page uses (grammar § 1)")
 
-    stats = {"questions": len(doc["questions"]), "decisions": len(doc["decisions"]), "items": len(doc["items"]),
+    stats = {"questions": len(doc["questions"]), "decisions": len(doc["decisions"]),
+             "items": sum(not v["info"] for v in doc["items"]), "info": sum(v["info"] for v in doc["items"]),
              "words": [(q["id"], q["words"]) for q in doc["questions"]]
                       + [(d["id"], [("decision", len(d["text"].split()))]) for d in doc["decisions"]],
              "doc": doc}  # the parsed file, checked: what the page is built from
@@ -1692,6 +1939,91 @@ def video_more(vid, lang="fr"):
             f'<button type="button" id="{vid}-full" hidden>{t["full"]}</button></div>')
 
 
+def plan_picture(i, t):
+    """One image of an entry: inside the page as a `data:` address, or the words in its place."""
+    if i["data"] is None:
+        return f'<p class="pe-noimg" data-why="absent">{html.escape(t["plan_noimg"].format(name=i["name"]), quote=False)}</p>'
+    if i["out"]:
+        return f'<p class="pe-noimg" data-why="heavy">{t["plan_heavy"]}</p>'
+    return f'<img src="data:{i["kind"]};base64,{base64.b64encode(i["data"]).decode("ascii")}" alt="{html.escape(i["name"], quote=True)}">'
+
+
+def plan_html(v, t):
+    """(planning) An item's planning as one static list, each entry once with all its fields: what the page's script draws
+    its month and its list from, and what a viewer with no script or a printer shows. The days in order, then « Sans date ».
+    An absent field writes no element and no attribute; every text of the data file is escaped once."""
+    p = v["planning"]
+
+    def attr(name, value):
+        return f' data-{name}="{html.escape(value, quote=True)}"' if value else ""
+
+    def span(name, value):
+        return f'<span class="pe-{name}">{html.escape(value, quote=False)}</span>' if value else ""
+
+    def said(day):  # « mardi 12 janvier 2027 »
+        d = datetime.date(*(int(x) for x in day.split("-")))
+        return t["plan_date"].format(day=t["plan_days"][d.weekday()], number=t["plan_first"] if d.day == 1 else d.day,
+                                     month=t["plan_months"][d.month - 1], year=d.year)
+
+    day, clock = p["read_at"].split(" ")
+    year, month, number = day.split("-")
+    o = [f'<div class="plan" id="{v["id"]}-plan"{attr("read", p["read_at"])}{attr("group-label", p["labels"]["group"])}'
+         f'{attr("place-label", p["labels"]["place"])}>',
+         f'<p class="planread">{t["plan_read"].format(year=year, month=month, day=number, time=clock)}</p>']
+    if p["statuses"]:
+        o.append('<ul class="planlegend">' + "".join(f'<li{attr("status", s)}{attr("colour", c)}>{html.escape(s, quote=False)}</li>'
+                                                     for s, c in p["statuses"]) + "</ul>")
+    if not p["entries"]:
+        o.append(f'<p class="planempty">{t["plan_empty"]}</p>')
+    else:
+        o.append('<div class="planlist">')
+        shown = None
+        for e in p["entries"]:
+            if e["date"] != shown:
+                o += ["</section>"] if shown is not None else []
+                shown = e["date"]
+                o += ([f'<section class="planday" data-date="{shown}"><h4>{said(shown)}</h4>'] if shown else
+                      [f'<section class="planday nodate"><h4>{t["plan_nodate"].format(n=sum(not x["date"] for x in p["entries"]))}</h4>'])
+            o.append('<article class="pe"' + attr("entry", e["id"])
+                     + "".join(attr(k, e[k]) for k in ("date", "time", "group", "place", "status", "colour")) + ">")
+            o.append('<p class="pe-head">' + " ".join(x for x in (span(k, e[k]) for k in ("time", "title", "status")) if x) + "</p>")
+            if e["group"] or e["place"]:
+                o.append('<p class="pe-meta">' + " · ".join(x for x in (span("group", e["group"]), span("place", e["place"])) if x) + "</p>")
+            if e["text"]:
+                o.append(f'<div class="pe-text">{LINE_RE.sub("&#10;", html.escape(e["text"], quote=False))}</div>')
+            if e["images"]:
+                o.append('<div class="pe-imgs">' + "".join(plan_picture(i, t) for i in e["images"]) + "</div>")
+            if e["link"]:
+                o.append(f'<p class="pe-link"><a href="{html.escape(e["link"], quote=True)}" target="_blank" rel="noopener noreferrer">'
+                         f'{html.escape(e["link"], quote=False)}</a></p>')
+            o.append("</article>")
+        o += ["</section>", "</div>"]
+    return "\n".join(o + ["</div>"])
+
+
+def plan_images(doc):
+    """Every planning image `build` took, in the files' order: plannings, then entries, then each `images` array."""
+    return [(v, i) for v in doc["items"] if v["planning"] for e in sorted(v["planning"]["entries"], key=lambda e: e["rank"])
+            for i in e["images"] if i["data"] is not None]
+
+
+def fit_images(doc, weight):
+    """(planning) `weight`: the page's bytes with every planning image left out. Takes them in the files' order while the page
+    stays under PAGE_BYTES, leaves the others out (their placeholder), and says how many on each planning's lines."""
+    t, left = PAGE_TEXT[doc.get("lang", "fr")], {}
+    for v, i in plan_images(doc):
+        placeholder = len(plan_picture(i, t).encode("utf-8"))
+        # the length of what plan_picture() writes for it, its base64 reckoned: 4 characters per 3 bytes, the last group padded
+        share = len(plan_picture({**i, "data": b"", "out": False}, t).encode("utf-8")) + 4 * ((len(i["data"]) + 2) // 3) - placeholder
+        if weight + share <= PAGE_BYTES:
+            weight, i["out"] = weight + share, False
+        else:
+            left.setdefault(v["id"], (v, []))[1].append(len(i["data"]))
+    for vid, (v, sizes) in left.items():
+        v["planning"]["info"].insert(v["planning"]["missed"], f"planning {vid}: {len(sizes)} image(s) left out, {sum(sizes)} bytes: the "
+                                                              f"page would pass 16 MB")
+
+
 def item_html(v):
     """One item to validate (grammar § 11) as a card, numbered by the page's script with the questions: its title, « À
     vérifier » as a row, its file's text through the chapter renderer (escaped: HTML shown as text, no link or image, nothing
@@ -1704,7 +2036,8 @@ def item_html(v):
     it opens on « Corriger » pressed. Else (no `Empreinte`, another one: the writer corrected the file) it is not taken,
     the earlier one quoted (a verdict carried over a corrected text would be one he never gave). A `bon pour moi` given on
     another version of the item (`stale`, its `Empreinte`: Pass 21, audit A-001) is not taken either: quoted, the card opens
-    unfolded. `data-vfp`: the item's own fingerprint, by which the page drops an answer it kept for an earlier version."""
+    unfolded. `data-vfp`: the item's own fingerprint, by which the page drops an answer it kept for an earlier version.
+    (planning) A planning: plan_html(). Looked at only (`data-info`): no verdict, so no place for the owner's words."""
     vid = v["id"]
     voc = VOCAB[v.get("lang", "fr")]  # (English words, 2026-12-18) the verdict read in the file's words
     t = PAGE_TEXT[voc.lang]  # (English page) the card's own words in the file's language
@@ -1714,7 +2047,7 @@ def item_html(v):
     mark = v["seen"].get(ITEM_MARK)
     fix = bool(verdict) and verdict.group(1) == voc.fix and bool(mark) and mark["value"].strip().strip("`").strip() == v["fp"]
     attrs = f' data-seed-verdict="ok" data-seed-note="{html.escape(words, quote=True)}" data-fold' if fold \
-        else f' data-seed-verdict="fix" data-seed-note="{html.escape(words or t["fix_words"], quote=True)}"' if fix else ""
+        else f' data-seed-verdict="fix" data-seed-note="{html.escape(words or t["fix_words"], quote=True)}"' if fix else " data-info" if v["info"] else ""
     o = [f'<section class="v" id="v-{vid}" data-item="{vid}" data-vfp="{v["fp"]}"{attrs} tabindex="-1" aria-labelledby="{vid}-title">',
          f'<header><span class="qn">{v.get("label", vid)}</span><h3 id="{vid}-title">{inline(v["title"])}</h3>'
          f'<span class="state" id="{vid}-state" aria-live="polite"></span></header>']
@@ -1774,6 +2107,8 @@ def item_html(v):
                  f'sandbox="{SANDBOX}" srcdoc="{srcdoc(v)}"></iframe></div></div>')
         # shown by the review page's script in a browser with no Navigation API, where the frame keeps running no script
         o.append(f'<p class="pichint" id="{vid}-nonav" hidden>{t["no_nav"]}</p>')
+    elif v["planning"]:
+        o.append(plan_html(v, t))
     else:
         blocks = render(text_flow(v["text"] or ""), chapters=False)[0]
         if v.get("was") is not None:
@@ -1785,8 +2120,9 @@ def item_html(v):
         prev = t["prev_stale"] if v.get("stale") else t["prev_fix"]
         o.append(f'<div class="prev" id="{vid}-prev"><span class="prevlabel">{t["prev_verdict"]}</span>'
                  f'<span class="prevtext">{said(prev)}</span></div>')
-    o.append(f'<label class="notelabel" for="{vid}-note">{t["note"]}</label>'
-             f'<textarea id="{vid}-note" rows="2"></textarea>')
+    if not v["info"]:
+        o.append(f'<label class="notelabel" for="{vid}-note">{t["note"]}</label>'
+                 f'<textarea id="{vid}-note" rows="2"></textarea>')
     o.append("</section>")
     return "\n".join(o)
 
@@ -1998,8 +2334,11 @@ def fingerprint(doc, item=None, question=None, decision=None):
     A-003); its context, `Dépend de` line and advice with its reason left out (the advice may move, the owner's click on
     the same question stays his); with a `Porte sur` (Pass 36, audit 2026-11-09 d A-003), the id and own fingerprint of the
     item it names, appended (none: as before). With `decision` (Pass 32, audit c A-001): that own decision's (its `data-dfp`), of its
-    id and text."""
+    id and text. (planning) A planning counts by its id, its title and what read_planning() hashed of its data file: never when
+    its source was read, nor whether a verdict is asked on it."""
     def entry(v):
+        if v["planning"]:
+            return [v["id"], v["title"], v["planning"]["hash"]]
         media = (v["image"] or v["video"] or v["sound"] or v["page"] or (None, None))[1]
         return [v["id"], v["title"], hashlib.sha256(media if media is not None else (v["text"] or "").encode("utf-8")).hexdigest()]
     own = None
@@ -2185,7 +2524,8 @@ def inside_skill(folder):
 def ok_line(path, stats):
     """The first line of `build` and `read` on a correct file; read by the calling skills (SKILL.md § 3, § 5)."""
     return (f"OK {path}: {stats['questions']} question(s), {stats['decisions']} own decision(s)"
-            + (f", {stats['items']} item(s) to validate" if stats["items"] else ""))
+            + (f", {stats['items']} item(s) to validate" if stats["items"] else "")
+            + (f", {stats['info']} item(s) shown for information" if stats["info"] else ""))
 
 
 # (real-use 2026-12-18) jargon in what the owner reads (grammar § 3: no code, file, tool or English term he would not
@@ -2283,8 +2623,9 @@ def check(folder):
     """`build`'s whole judgment of the folder, shared with `route` (Pass 67: one checking, never a second parser).
     -> (exit code, lines to print, the checked file, the page's bytes, the path of questions.md, the bytes of a new
     validation.id or None: Pass 80); on exit 1 the file and the bytes are None and the lines are build's refusal; on exit 0
-    they are build's lines before `page:`. Writes nothing (`route` shares it). (speed S2 b) A 7th value: the `jargon` and
-    `note` lines `route` prints after its first line (build's, in its order; its note on the folder's identity left out)."""
+    they are build's lines before `page:`. Writes nothing (`route` shares it). (speed S2 b) A 7th value: the `jargon`,
+    `planning Vnn:` and `note` lines `route` prints after its first line (build's, in its order; its note on the folder's
+    identity left out). (planning) A `planning Vnn:` line says what the calling skill's text cannot fix: never a note."""
     path, text = read_questions(folder)
     if inside_skill(folder):
         raise UsageError(f"'{folder}' is inside the skill's own folder, where build must write no "
@@ -2299,15 +2640,29 @@ def check(folder):
         for item, fields in stats["words"]:
             out.append(f"words {item}: " + " | ".join(f"{name} {count}" for name, count in fields))
         out += jargon_lines(stats["doc"])
+    at = len(out)  # where the `planning Vnn:` lines go, once the page is weighed
     out += [f"note {FILE_NAME}:{line}: {message}" for line, message in notes]
     if fails:
         out.append(f"FAIL: {len(fails)} structure error(s) in {path} - fix each named line, then run "
                    f"build again (grammar: references/grammar.md)")
         return 1, out, None, None, path, None, []
-    info = [x for x in out if x.startswith(("jargon ", "note "))]
     job, job_data, job_note = job_for(os.path.dirname(path), stats["doc"])
-    data = page(stats["doc"], folder, job).replace("\r\n", "\n").replace("\x00", "").encode("utf-8")  # (D07) no browser keeps a NUL
+
+    def written():
+        return page(stats["doc"], folder, job).replace("\r\n", "\n").replace("\x00", "").encode("utf-8")  # (D07) no browser keeps a NUL
+
+    # (planning) a page holding a planning's images is weighed without them (the items' own files alone can refuse it), then
+    # written again with those that fit
+    pictures = plan_images(stats["doc"])
+    for _, i in pictures:
+        i["out"] = True
+    data = written()
     heavy = too_heavy(stats["doc"], len(data))
+    if pictures and not heavy:
+        fit_images(stats["doc"], len(data))
+        data = written()
+    out[at:at] = [x for v in stats["doc"]["items"] if v["planning"] for x in v["planning"]["info"]]
+    info = [x for x in out if x.startswith(("jargon ", "planning ", "note "))]
     if heavy:
         return 1, [f"FAIL {FILE_NAME}:{heavy[0]}: {heavy[1]}"] + out[1:] + [
             f"FAIL: the page of {path} would weigh more than 16 MB - no page written; make its files lighter, or leave an "
@@ -2348,7 +2703,7 @@ def open_page(path):
 
 def build_open(folder):
     """(speed S8) `build --open`: `build`, then the page opened only when it printed no `note` and no `jargon` line (each
-    one is to fix first). One line `opened: <path>` or `not opened: <reason>` just before `page:`, which stays last; exit 1:
+    one is to fix first; a `planning Vnn:` line is not). One line `opened: <path>` or `not opened: <reason>` just before `page:`, which stays last; exit 1:
     nothing opened, no line."""
     code, out = build(folder)
     if code:
@@ -2571,7 +2926,7 @@ def correction_of(doc):
     a correction round, confirmed in the chat (SKILL.md § 3). -> {"is": bool, "elements": [{"id": "Vnn", "asked": bool}],
     "page": [the reasons it is no correction round, the page then], "skip": ["Vnn"]}. Per item, in id order: approved on this
     very version (approved()) -> `skip` (not shown again, counts for nothing); an image, video, sound or web page -> a page
-    (Q4); a text item with no seen\\ copy -> a page (a document he never read); no verdict on it -> a page; its `Empreinte`
+    (Q4); a planning, to validate or looked at only -> a page; a text item with no seen\\ copy -> a page (a document he never read); no verdict on it -> a page; its `Empreinte`
     equal to its fingerprint now (not approved: « à corriger » on this version) -> a page (not corrected yet); else an
     element, `asked` False when he had approved an earlier version (`stale`: « ⚠️ non demandé »). The round: an earlier
     `read` in the file (its `VALIDÉ` or an `Empreinte`), an item, no page reason, fewer brand-new questions (register
@@ -2587,6 +2942,10 @@ def correction_of(doc):
         mark = mark["value"].strip().strip("`").strip() if mark else ""
         if approved(v):
             skip.append(vid)
+        elif v["info"]:
+            reasons.append(f"{vid}: shown for information")
+        elif v["planning"]:
+            reasons.append(f"{vid}: a planning")
         elif v["text"] is None:
             reasons.append(f"{vid}: an image, video, sound or web page")
         elif v.get("was") is None:
@@ -2884,15 +3243,19 @@ def route(folder):
         return 0, [confirm_line(doc, c)] + info
     todo = to_answer(doc)
     marked = [f"{q['id']} {f['letter']}" for q in todo for f in q["choices"] if f["irreversible"]]
-    # (O22 (4)) a later round: an item approved on its version counts for nothing (all approved: every item counts)
+    # (O22 (4)) a later round: an item approved on its version counts for nothing (all approved, none looked at only: every item counts)
     later = bool(doc["stamp"]) or any(ITEM_MARK in v["seen"] for v in doc["items"])
-    shown = len([v for v in doc["items"] if v["id"] not in c["skip"]]) if later else len(doc["items"])
-    shown = shown or len(doc["items"])
+    judged = [v for v in doc["items"] if not v["info"]]  # (planning) an item looked at only always gets the page, by its own reason
+    shown = len([v for v in judged if v["id"] not in c["skip"]]) if later else len(judged)
+    if len(judged) == len(doc["items"]):  # beside an item looked at only, the page is due anyway: none counted
+        shown = shown or len(judged)
     counts = {"questions": len(todo), "items": shown, "irreversible": len(marked)}
     said = {"questions": f"{len(todo)} question(s) to answer",
             "items": f"{shown} item(s) to validate",
             "irreversible": f"{len(marked)} choice(s) tagged {VOCAB[doc['lang']].irreversible_word}: {', '.join(marked)}"}
     met = [f"{said[k]} (a page from {bar[k]})" for k in CRITERIA_KEYS if counts[k] >= bar[k]]
+    if len(judged) < len(doc["items"]):
+        met.append(f"{len(doc['items']) - len(judged)} item(s) shown for information (always a page)")
     # (speed S2 b) build's jargon and note lines (the mismatch note among them), in build's order
     if met:
         return 0, ["PAGE: " + "; ".join(met)] + info
@@ -2949,6 +3312,12 @@ IDENT_TEXT = ("`page-id fp=<16 hex digits> seed=<16 hex digits, or -> job=<16 he
 # so the page it came from cannot confirm it any more (review A-002): a plain yes in chat does (Pass 59, audit h F1: a page
 # built again starts with no comment, so its read would leave the draft's out; Pass 62: its untouched items read `ok`)
 DRAFT_TAIL = " - read as validated: no; the owner confirms it by a plain yes in chat (a page built again only changes answers)"
+# (planning) the same end in a folder with nothing to validate (nothing_to_validate()), and the stamp its page writes in the
+# place of VALIDÉ: he sent his comments, he approved nothing
+SENT_TAIL = " - read as sent: no; ask him a plain yes in the chat before acting on it"
+SENT_RE = re.compile(r"^ENVOYÉ ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})$")
+SENT_SHAPES = ("`Cnn : Vnn (entrée <id>) <request>`, `Cnn : <anchor> « <excerpt> » <request>`, `remarque : <words>` or "
+               "`ENVOYÉ <YYYY-MM-DD HH:MM>`")
 # (Pass 84) one letter, or several joined by `, ` (letters_of() judges them against the question)
 PICK_RE = re.compile(r"^([A-Z](?:, [A-Z])*)(?: — (\S.*))?$")
 DEFAULT_RE = re.compile(r"^par défaut ([A-Z](?:, [A-Z])*)$")
@@ -2985,6 +3354,9 @@ TIMED_PLACE = (f"`(à <m>:<ss>, x <a> %, y <b> %)` (a point at that second) or "
                f"`(à <m>:<ss>, x <a>{EN_DASH}<c> %, y <b>{EN_DASH}<d> %)` (a frame at that second)")
 # On a sound (Pass 23) the place is its second alone: no picture, so no x and no y
 SOUND_PLACE = "`(à <m>:<ss>)` (that second of the sound)"
+# On a planning the place is one of its entries, by its id (free text, but never a bracket nor a guillemet: PLAN_ID_RE)
+ENTRY_PLACE = "`(entrée <id>)`"
+ENTRY_IDS = 12  # the ids named in the refusal of an unknown one
 SECOND_RE = re.compile(r"^(0|[1-9][0-9]*):([0-5][0-9])$")
 SECOND_ALONE_RE = re.compile(r"^\(à [^,()]*\)")  # `(à 0:05)`: a sound's place, as written (its second checked apart)
 PERCENT_RE = re.compile(r"^(?:0|[1-9][0-9]?|100)$")
@@ -3034,7 +3406,9 @@ VOCAB = {
         # (Task 2) the rest of a pasted line's words: refusals, comments, places; what read writes for kind `autre`
         shapes=SHAPES, request_of={w: w for w in REQUESTS}, rewrite="réécrire", worded=WORDED, place_requests=PLACE_REQUESTS,
         excerpt_end_re=EXCERPT_END_RE, timed_place=TIMED_PLACE, sound_place=SOUND_PLACE, second_alone_re=SECOND_ALONE_RE,
-        at_said="the letter à", decided_other="decided autre"),
+        at_said="the letter à", decided_other="decided autre",
+        # (planning) an entry's comment; the stamp of a page with nothing to validate
+        entry="entrée", entry_place=ENTRY_PLACE, sent="ENVOYÉ", sent_re=SENT_RE, sent_shapes=SENT_SHAPES),
     "en": Vocab(
         lang="en",
         labels={"key": "cle", "today": "aujourd'hui", "what we saw": "ce qu'on a vu", "several answers": "plusieurs reponses",
@@ -3046,9 +3420,9 @@ VOCAB = {
         choice="Choice", choice_re=re.compile(r"^choice ([a-z])$"), effect="Effect", colon=": ",
         order_text=("Key (optional), Today, What we saw (optional), Several answers (optional), Choice A to D, At stake, "
                     "My advice, Depends on (optional), About (optional), Your previous answer (optional), Your decision"),
-        item_labels={"file": "fichier", "to check": "a verifier", "your verdict": "votre verdict"},
-        item_shown={"fichier": "File", "a verifier": "To check", "votre verdict": "Your verdict"},
-        item_order="File, To check (optional), Your verdict", mark_key="fingerprint", mark="Fingerprint",
+        item_labels={"file": "fichier", "to check": "a verifier", "your verdict": "votre verdict", "for information": "pour information"},
+        item_shown={"fichier": "File", "a verifier": "To check", "votre verdict": "Your verdict", "pour information": "For information"},
+        item_order="File, To check (optional), Your verdict (or For information, on a planning shown to look at only)", mark_key="fingerprint", mark="Fingerprint",
         own_section="what i decide alone", own_title="What I decide alone",
         register_section="decision register", register_title="Decision register",
         own_missing=("section « ## What I decide alone » is missing - expected at the end of the file, before the register "
@@ -3089,7 +3463,11 @@ VOCAB = {
         timed_place=(f"`(at <m>:<ss>, x <a> %, y <b> %)` (a point at that second) or "
                      f"`(at <m>:<ss>, x <a>{EN_DASH}<c> %, y <b>{EN_DASH}<d> %)` (a frame at that second)"),
         sound_place="`(at <m>:<ss>)` (that second of the sound)", second_alone_re=re.compile(r"^\(at [^,()]*\)"),
-        at_said="the word at", decided_other="decided other"),
+        at_said="the word at", decided_other="decided other",
+        entry="entry", entry_place="`(entry <id>)`", sent="SENT",
+        sent_re=re.compile(r"^SENT ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})$"),
+        sent_shapes=("`Cnn : Vnn (entry <id>) <request>`, `Cnn : <anchor> « <excerpt> » <request>`, `remark : <words>` or "
+                     "`SENT <YYYY-MM-DD HH:MM>`")),
 }
 OTHER_LANG = {"fr": "en", "en": "fr"}
 
@@ -3168,6 +3546,14 @@ PAGE_TEXT = {
                   "ou Chrome à jour pour l'essayer).",
         "prev_verdict": "Votre avis précédent", "prev_stale": "bon pour moi, sur une version d'avant", "prev_fix": "à corriger",
         "fix_words": FIX_WORDS,
+        # plan_html(): a planning's static list
+        "plan_read": "Données lues le {day}/{month}/{year} à {time}", "plan_group": "Groupe", "plan_place": "Lieu",
+        "plan_date": "{day} {number} {month} {year}", "plan_first": "1er",
+        "plan_days": ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
+        "plan_months": ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+                        "décembre"),
+        "plan_nodate": "Sans date ({n})", "plan_empty": "Aucune entrée.", "plan_noimg": "Image absente : {name}",
+        "plan_heavy": "Image non incluse : page trop lourde",
     },
     "en": {
         "search": "Validation page: multiple-choice questions with the advised answer already ticked, items to approve and "
@@ -3210,6 +3596,13 @@ PAGE_TEXT = {
                   "Edge or Chrome to try it).",
         "prev_verdict": "Your previous verdict", "prev_stale": "approved, on an earlier version", "prev_fix": "to fix",
         "fix_words": "My earlier change request still stands.",
+        "plan_read": "Data read on {year}-{month}-{day} at {time}", "plan_group": "Group", "plan_place": "Place",
+        "plan_date": "{day} {number} {month} {year}", "plan_first": "1",
+        "plan_days": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+        "plan_months": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+                        "December"),
+        "plan_nodate": "No date ({n})", "plan_empty": "No entry.", "plan_noimg": "Image missing: {name}",
+        "plan_heavy": "Image not included: page too heavy",
     },
 }
 TEXT_TOKEN_RE = re.compile(r"__T_(\w+?)__")  # a text of PAGE_TEXT in page_template.html
@@ -3221,22 +3614,32 @@ def with_words(word, words):
 
 
 def canonical_place(place, voc):
-    """(Task 2) A place as `voc` writes it -> as the decision line prints it: `(at 0:05, …)` -> `(à 0:05, …)`."""
-    lead = "(" + voc.at + " "
-    return "(" + VOCAB["fr"].at + " " + place[len(lead):] if place.startswith(lead) else place
+    """(Task 2) A place as `voc` writes it -> as the decision line prints it: `(at 0:05, …)` -> `(à 0:05, …)`, `(entry r3)`
+    -> `(entrée r3)`."""
+    return placed(place, voc, VOCAB["fr"])
 
 
-def leans(rhs, voc, other):
+def placed(place, was, now):
+    """A place whose opening word, a second's or an entry's, is in `was`'s words -> the same place in `now`'s."""
+    for old, new in ((was.at, now.at), (was.entry, now.entry)):
+        if place.startswith("(" + old + " "):
+            return "(" + new + place[1 + len(old):]
+    return place
+
+
+def leans(rhs, voc, other, plannings=()):
     """(Task 2) Whether what follows `Cnn : ` holds a fixed word `voc` writes and `other` does not: its anchor, a request,
     the word opening a second. Names the vocabulary of a comment line read in neither. The request is read in its slot
     alone: the word right after the excerpt's first closing guillemet, or after the place's first `)`, else the first word;
-    a word inside the excerpt or among the owner's words never turns a refusal."""
+    a word inside the excerpt or among the owner's words never turns a refusal. On a planning (`plannings`), the word opening
+    an entry's place too."""
     anchor, _, rest = rhs.partition(" ")
     own = set(voc.request_of) - set(other.request_of)
     close = rest.find("»") if rest.startswith("«") else rest.find(")") if rest.startswith("(") else -1
     slot = rest[close + 1:] if close >= 0 else "" if rest.startswith(("«", "(")) else " " + rest
     word = re.match(r"\S*", slot[1:]).group() if slot.startswith(" ") else ""
-    return anchor == voc.text or rest.startswith("(" + voc.at + " ") or word in own
+    return (anchor == voc.text or rest.startswith("(" + voc.at + " ") or word in own
+            or anchor in plannings and rest.startswith("(" + voc.entry + " "))
 
 
 def number(item_id):
@@ -3379,8 +3782,25 @@ def read_sound_place(text, voc=None):
     return read_request(text, close, "a sound", "a moment", voc)
 
 
+def read_entry(text, vid, ids, voc=None):
+    """What follows the anchor of a comment on a planning (`vid`), starting `(entrée `: one of its entries by its id (`ids`),
+    `(entrée r3)`. An id holds no bracket, so the first `)` closes it, whatever else it holds (a second, a percentage, a dash);
+    compared in NFC. -> ((the place as written, request, words), None) or (None, the refusal)."""
+    voc = voc or VOCAB["fr"]
+    close, lead = text.find(")"), "(" + voc.entry + " "
+    if close < 0:
+        return None, f"no ) closing the entry - expected {voc.entry_place}"
+    eid = unicodedata.normalize("NFC", text[len(lead):close])
+    if eid not in ids:
+        known = ", ".join(ids[:ENTRY_IDS]) + (f", … ({len(ids)} entries)" if len(ids) > ENTRY_IDS else "")
+        return None, (f"`{cut_to(eid, 64)}` is no entry of the planning of {vid} - expected "
+                      + (f"one of {known}" if ids else "none: it holds no entry"))
+    got, why = read_request(text, close, "a planning", "an entry", voc)
+    return (None, why) if why else ((f"{lead}{eid})", *got[1:]), None)
+
+
 def read_request(text, close, a_noun, region="a region", voc=None):
-    """The request and the words after a place that ends at `close` (an image's, a video's, a sound's). ->
+    """The request and the words after a place that ends at `close` (an image's, a video's, a sound's, a planning's). ->
     ((the place as written, request, words), None) or (None, the refusal). (Task 2) `voc`: the line's vocabulary; the
     request is returned as written."""
     voc = voc or VOCAB["fr"]
@@ -3426,13 +3846,15 @@ def quoted(text, end_re, what):
     return (inner, end), None
 
 
-def read_comment(cid, rhs, questions, decisions, items=(), images=(), videos=(), pages=(), sounds=(), voc=None):
+def read_comment(cid, rhs, questions, decisions, items=(), images=(), videos=(), pages=(), sounds=(), plannings=None, voc=None):
     """What follows `Cnn : `. -> (comment, None) or (None, the refusal); comment = {"anchor", "request",
     "excerpt", "new", "words", "place"}: `place` the point or frame on an image (`images`: the items that are one), or on a
     video at a second (`videos`), or the second of a sound (`sounds`, Pass 23), as written, with no excerpt; "" for a passage
     of text, or for an element of a web page (`pages`, Pass 18), quoted as a passage is. (Task 2) `voc`: the vocabulary the
     line is read in (French when none), its refusals named in its words; the comment comes back in the words the decision
-    line prints: the request as REQUESTS' key, anchor `texte`, a second `(à …`."""
+    line prints: the request as REQUESTS' key, anchor `texte`, a second `(à …`, an entry `(entrée …`. `plannings`: {id: its
+    entries' ids} of the items that are a planning: after one of them, an entry's place and nothing else; after any other
+    anchor such a place is refused as any place there."""
     voc = voc or VOCAB["fr"]
     anchor, _, rest = rhs.partition(" ")
     if not anchor:
@@ -3446,6 +3868,16 @@ def read_comment(cid, rhs, questions, decisions, items=(), images=(), videos=(),
     if anchor not in questions and anchor not in items and anchor not in decisions and anchor != voc.text:
         return None, (f"{cid}: `{anchor}` is no anchor the page writes - expected `Qnn` (a question), `Vnn` (an item "
                       f"to validate), `Dnn` (an own decision) or `{voc.text}`, then the excerpt: {COMMENT}")
+    if anchor in (plannings or {}):
+        if not rest.startswith("(" + voc.entry + " "):
+            return None, (f"{cid}: {anchor} is a planning - expected the entry after the anchor, {voc.entry_place}, then the request: "
+                          f"no « <excerpt> », no point, no second")
+        got, why = read_entry(rest, anchor, plannings[anchor], voc)
+        if why:
+            return None, f"{cid}: {why}"
+        place, request, words = got
+        return {"anchor": anchor, "request": voc.request_of[request], "excerpt": "", "new": "", "words": words,
+                "place": canonical_place(place, voc)}, None
     if anchor in images or anchor in videos:  # an image or a video has no words to quote: a place on it, or nothing
         timed = anchor in videos  # a video's place opens on its second (Pass 17)
         if not rest.startswith("("):
@@ -3530,18 +3962,56 @@ def comment_text(c, voc):
     """(Task 2) A comment read by read_comment() -> what follows `Cnn : ` in `voc`'s words, as the page writes the line:
     `<anchor> « <excerpt> » <request>[ → « <new text> »][ — <words>]`, or `<anchor> <place> <request>[ — <words>]`."""
     said = {internal: word for word, internal in voc.request_of.items()}
-    fr_lead = "(" + VOCAB["fr"].at + " "
-    place = "(" + voc.at + " " + c["place"][len(fr_lead):] if c["place"].startswith(fr_lead) else c["place"]
+    place = placed(c["place"], VOCAB["fr"], voc)
     return (f"{voc.text if c['anchor'] == VOCAB['fr'].text else c['anchor']} " + (place or f"« {c['excerpt']} »")
             + f" {said[c['request']]}" + (f" → « {c['new']} »" if c["new"] else "") + (f" — {c['words']}" if c["words"] else ""))
 
 
 def anchors_of(doc):
     """The ids a comment line may name, by kind, in read_comment()'s order: questions (by id), own decisions, items, then
-    the items that are an image, a video, a web page, a sound."""
+    the items that are an image, a video, a web page, a sound, a planning ({its id: its entries' ids}, in the order shown)."""
     return ({q["id"]: q for q in doc["questions"]}, [d["id"] for d in doc["decisions"]], [v["id"] for v in doc["items"]],
             [v["id"] for v in doc["items"] if v.get("image")], [v["id"] for v in doc["items"] if v.get("video")],
-            [v["id"] for v in doc["items"] if v.get("page")], [v["id"] for v in doc["items"] if v.get("sound")])
+            [v["id"] for v in doc["items"] if v.get("page")], [v["id"] for v in doc["items"] if v.get("sound")],
+            {v["id"]: [e["id"] for e in v["planning"]["entries"]] for v in doc["items"] if v.get("planning")})
+
+
+def nothing_to_validate(doc):
+    """(planning) Whether the page asks him nothing: no question, no own decision, and items all shown for information. Its send
+    button writes `ENVOYÉ`, never `VALIDÉ`; `read` ends on `sent:` and never writes questions.md, so the same folder is shown
+    and sent again as often as he wants, never as a later round."""
+    return not doc["questions"] and not doc["decisions"] and bool(doc["items"]) and all(v["info"] for v in doc["items"])
+
+
+def other_stamp(line, sends):
+    """(planning) Whether a line is the send line of the other kind of folder: `VALIDÉ` where nothing is to validate (`sends`),
+    `ENVOYÉ` where something is; in either language."""
+    return any(line.startswith(v.stamp) if sends else line.split()[:1] == [v.sent] for v in VOCAB.values())
+
+
+def entry_comments(text, doc):
+    """The lines of a copied text that comment an entry of a planning of this file, before any is judged (an entry gone since
+    is no unknown id: the planning changed). -> [(line number, Cnn, Vnn)]"""
+    plannings = {v["id"] for v in doc["items"] if v["planning"]}
+    shape = re.compile(r"(C[0-9]+)\s*:\s*(V[0-9]+) \((?:" + "|".join(v.entry for v in VOCAB.values()) + ") ")
+    hits = [(n, shape.match(s)) for n, s in enumerate(LINE_RE.split(unicodedata.normalize("NFC", text)), 1)]
+    return [(n, m.group(1), m.group(2)) for n, m in hits if m and m.group(2) in plannings]
+
+
+def entry_guard(text, doc, versions, where, path):
+    """(planning, spec D9) A comment on an entry is read only on the version of the planning it was written on: an id, above all
+    a rank `#<n>`, never names another entry. `versions`: {Vnn: fingerprint} of the text's `page-id` line, None when it has none
+    (a chat reply); `where`: the text's name in the refusal. -> [] or the lines of the refusal, which quote nothing of the text."""
+    now = {v["id"]: v["fp"] for v in doc["items"]}
+    held = [(n, cid, vid) for n, cid, vid in entry_comments(text, doc) if versions is None or versions.get(vid) != now[vid]]
+    if not held:
+        return []
+    return [f"FAIL {where}:{n}: {cid}: " + (
+        f"the planning of {vid} changed since that page was built" if versions is not None else
+        f"this text holds no {IDENT_WORD} line (a chat reply): the planning of {vid} may have changed since that page was built")
+        + " - an entry is commented on the page of the planning as it is now" for n, cid, vid in held] + [
+        f"FAIL: {len(held)} comment(s) on an entry of another version of a planning - {path} is unchanged; build the page again, ask him "
+        f"to comment that page, then read the text it copies"]
 
 
 def in_words(s, doc):
@@ -3552,6 +4022,8 @@ def in_words(s, doc):
     ov = VOCAB[OTHER_LANG[fv.lang]]
     if ov.stamp_re.match(s):
         return fv.stamp + s[len(ov.stamp):]
+    if ov.sent_re.match(s):
+        return fv.sent + s[len(ov.sent):]
     if ov.remark_re.match(s):
         return fv.remark + s[len(ov.remark):]
     item = re.match(r"^([QVCD][0-9]+\s*:\s*)(.*)$", s)  # ANSWER_RE, its head kept as written
@@ -3585,11 +4057,14 @@ def read_answers(text, doc):
     "d": {id: answer}, "remark", "validated", "ident", "refused"}, an answer = {"kind", "letter", "words", "rhs", "line"}
     (an item's kind: `ok` or `fix`), a comment = read_comment's, with its "line"; "ident" = the `page-id` line read (Pass 53:
     {"fp", "seeds", "v", "jobs", "line"}; "jobs" = {its `job=`, None when it has none}: Pass 80), None when the text has
-    none; "refused" = the ids of the questions whose line is refused.
+    none; "refused" = the ids of the questions whose line is refused. "validated" = the date of the stamp of this kind of
+    folder, `VALIDÉ` or, with nothing to validate, `ENVOYÉ`.
     (English words, Task 2) Each line is read in either vocabulary, the file's first; an answer's "rhs" is in the file's
     words (its fixed word replaced when the line wrote the other one's); a refusal names the words of the line's vocabulary,
     the file's when it reads in neither; the labels it names are the file's."""
-    questions, decisions, items, images, videos, pages, sounds = anchors_of(doc)
+    kinds = questions, decisions, items, *_, plannings = anchors_of(doc)
+    asked = [v["id"] for v in doc["items"] if not v["info"]]  # (planning) the items a verdict is asked on
+    sends = nothing_to_validate(doc)  # its stamp is `ENVOYÉ`, else `VALIDÉ`: the other word is refused
     fv = VOCAB[doc.get("lang", "fr")]  # the file's words: what read writes back
     ov = VOCAB[OTHER_LANG[fv.lang]]
     got = {"q": {}, "v": {}, "c": {}, "d": {}, "remark": None, "validated": None, "ident": None, "refused": set()}
@@ -3608,7 +4083,7 @@ def read_answers(text, doc):
             continue
         item = ANSWER_RE.match(s)
         # (Task 2) the vocabulary whose stamp word opens the line, whose remark shape it has (None: neither)
-        sv = next((v for v in (VOCAB["fr"], VOCAB["en"]) if s.startswith(v.stamp)), None)
+        sv = next((v for v in (VOCAB["fr"], VOCAB["en"]) if s.startswith(v.stamp) or s.split()[0] == v.sent), None)
         rv = next((v for v in (VOCAB["fr"], VOCAB["en"]) if v.remark_re.match(s)), None)
         if s.startswith((IDENT_WORD, "chat-id")):
             # (O22) a `chat-id` line (confirm prints it) is read as a `page-id` line is, its refusals naming its word
@@ -3627,17 +4102,21 @@ def read_answers(text, doc):
                                 "v": dict(pairs), "jobs": {ident.group(3)}, "line": n,
                                 "via": "page" if word == IDENT_WORD else "chat"}
             where.setdefault(IDENT_WORD, n)
+        elif other_stamp(s, sends):
+            had, want = (sv.stamp, sv.sent) if sends else (sv.sent, sv.stamp)
+            fail(n, f"{'an' if had == 'ENVOYÉ' else 'a'} {had} line, but {FILE_NAME} holds {'nothing' if sends else 'something'} to validate - "
+                    f"expected `{want} <YYYY-MM-DD HH:MM>`, as its page writes it")
         elif sv:
-            stamp = sv.stamp_re.match(s)
+            word, stamp = (sv.sent, sv.sent_re.match(s)) if sends else (sv.stamp, sv.stamp_re.match(s))
             try:
                 ok = bool(stamp) and bool(datetime.datetime.strptime(stamp.group(1), "%Y-%m-%d %H:%M"))
             except ValueError:
                 ok = False
             if not ok:
-                fail(n, f"the {sv.stamp} line is not written `{sv.stamp} <YYYY-MM-DD HH:MM>` with a real date - "
+                fail(n, f"the {word} line is not written `{word} <YYYY-MM-DD HH:MM>` with a real date - "
                         "expected the line as the page copied it")
             elif n != last:
-                fail(n, f"the {sv.stamp} line is not the last line - expected it last (only the {IDENT_WORD} line after it), "
+                fail(n, f"the {word} line is not the last line - expected it last (only the {IDENT_WORD} line after it), "
                         f"as the page writes it")
             else:
                 got["validated"] = stamp.group(1)
@@ -3651,7 +4130,7 @@ def read_answers(text, doc):
             else:
                 got["remark"], where["remarque"] = remark.group(1), n
         elif not item:
-            fail(n, f"no line the page writes - expected {fv.shapes}")
+            fail(n, f"no line the page writes - expected {fv.sent_shapes if sends else fv.shapes}")
         elif item.group(1) in where:
             fail(n, f"{item.group(1)} already has a line (line {where[item.group(1)]}) - expected one line per item")
         else:
@@ -3661,8 +4140,10 @@ def read_answers(text, doc):
             if iid.startswith("V"):
                 vv = fv if fv.verdict_re.match(rhs) or not ov.verdict_re.match(rhs) else ov  # the line's vocabulary
                 verdict = vv.verdict_re.match(rhs)
-                if iid not in items:
-                    fail(n, f"{iid} is no item to validate of {FILE_NAME} - expected one of {', '.join(items) or '(none)'}")
+                if iid in items and iid not in asked:
+                    fail(n, f"{iid} is shown for information: no verdict is asked on it - expected no line for it")
+                elif iid not in items:
+                    fail(n, f"{iid} is no item to validate of {FILE_NAME} - expected one of {', '.join(asked) or '(none)'}")
                 elif not verdict:
                     fail(n, f"{iid}: no verdict the page writes - expected {fv.verdict_text}")
                 else:
@@ -3677,12 +4158,12 @@ def read_answers(text, doc):
                     fail(n, f"`{iid}` is no comment id the page writes - expected `C01`, `C02`…: C, then two digits "
                             f"at least, from 01")
                     continue
-                comment, why = read_comment(iid, rhs, questions, decisions, items, images, videos, pages, sounds, voc=fv)
+                comment, why = read_comment(iid, rhs, *kinds, voc=fv)
                 if why:  # (Task 2) read in the other vocabulary; refused in both: the refusal of the one it leans to
-                    alt, why_alt = read_comment(iid, rhs, questions, decisions, items, images, videos, pages, sounds, voc=ov)
+                    alt, why_alt = read_comment(iid, rhs, *kinds, voc=ov)
                     if not why_alt:
                         comment, why = alt, None
-                    elif leans(rhs, ov, fv) and not leans(rhs, fv, ov):
+                    elif leans(rhs, ov, fv, plannings) and not leans(rhs, fv, ov, plannings):
                         why = why_alt
                 if why:
                     fail(n, why)
@@ -3791,7 +4272,8 @@ def ruling(answer, lang="fr"):
 
 def contract(doc, got):
     """One line per item for the calling skill, each kind in id order: the questions, the items to
-    validate, the comments, the own decisions; the last line says the validation."""
+    validate, the comments, the own decisions; the last line says the validation, or, with nothing to validate, the
+    sending (`sent:`). No line for an item shown for information."""
     out = []
     for q in sorted(doc["questions"], key=lambda q: number(q["id"])):
         a, qid = got["q"].get(q["id"]), q["id"]
@@ -3808,7 +4290,7 @@ def contract(doc, got):
             out.append(f"{qid}: moot ({q['depends'][0]} ≠ {q['depends'][1]})")
         else:
             out.append(f"{qid}: open — unanswered")
-    for v in sorted(doc["items"], key=lambda v: number(v["id"])):
+    for v in sorted((v for v in doc["items"] if not v["info"]), key=lambda v: number(v["id"])):
         a = got["v"].get(v["id"])
         out.append(f"{v['id']}: open — unreviewed" if not a else f"{v['id']}: {a['kind']}" + (f" — {a['words']}" if a["words"] else ""))
     for cid in sorted(got["c"], key=number):
@@ -3820,7 +4302,7 @@ def contract(doc, got):
         out.append(f"{d['id']}: kept" if not a else f"{d['id']}: open — décoché" + (f": {a['words']}" if a["words"] else ""))
     if got["remark"] is not None:
         out.append(f"remark: {got['remark']}")
-    out.append(f"validated: {got['validated'] or 'no'}")
+    out.append(f"{'sent' if nothing_to_validate(doc) else 'validated'}: {got['validated'] or 'no'}")
     return out
 
 
@@ -3852,7 +4334,10 @@ def write_back(text, doc, got):
     """-> the new text of questions.md: what an earlier read wrote is removed, the answers written.
     Each line keeps its own line end; an added line takes the file's first one (LF when none). (Task 2) Every line it adds,
     removes or fills is in the file's words (VOCAB[doc["lang"]]): `VALIDÉ` / `VALIDATED`, `Empreinte` / `Fingerprint`,
-    `**Votre décision :**` / `**Your decision:**`, `decided autre` / `decided other`."""
+    `**Votre décision :**` / `**Your decision:**`, `decided autre` / `decided other`. (planning) Nothing is written under an
+    item shown for information; nothing at all when the page asks nothing (nothing_to_validate())."""
+    if nothing_to_validate(doc):
+        return text
     voc = VOCAB[doc.get("lang", "fr")]
     parts = re.split(r"(\r\n|\n|\r)", text)
     lines, ends = parts[0::2], parts[1::2] + [""]
@@ -3873,6 +4358,8 @@ def write_back(text, doc, got):
             # would hold both labels filled, which build refuses (grammar § 5, rule 13)
             fill(earlier, "")
     for v in doc["items"]:  # the verdict as pasted; emptied when the text has no line for the item (grammar § 9)
+        if v["info"]:
+            continue
         a, field = got["v"].get(v["id"]), v["seen"]["votre verdict"]
         fill(field, a["rhs"] if a else "")
         # under a verdict, the item's own fingerprint on a line of its own (Pass 21, audit A-001: `build` takes the verdict
@@ -3961,7 +4448,9 @@ def read(folder, ident=None, same_page=False):
     draft: its VALIDÉ is left out, one `draft:` line says why. (Pass 80) A text or documents naming another job than this
     folder's validation.id are refused whole, one line; naming none beside a validation.id: another version. (audit
     2026-12-23, S3) One case has its own line: a text copied from a page of these very questions, in a folder never read (built
-    again, or its validation.id lost); `same_page` (his word that he answered that page) then takes it, no other text."""
+    again, or its validation.id lost); `same_page` (his word that he answered that page) then takes it, no other text.
+    (planning) A comment on an entry of a planning that changed since its page was built: refused whole (entry_guard()). A
+    folder with nothing to validate (nothing_to_validate()): its answers are said, ending on `sent:`, and nothing is written."""
     path, text = read_questions(folder)
     if inside_skill(folder):
         raise UsageError(f"'{folder}' is inside the skill's own folder, where read must write nothing - "
@@ -3990,6 +4479,7 @@ def read(folder, ident=None, same_page=False):
             f"FAIL: {len(fails)} structure error(s) in {path} - nothing written; fix each named line, "
             f"then build and send the page again (grammar: references/grammar.md)"]
     doc = stats["doc"]
+    sends = nothing_to_validate(doc)  # (planning) `sent:` in place of `validated:`, and questions.md never written
     refused, got = read_answers(pasted, doc)
     # (Pass 80, T13) the job the text or the documents answer, against this folder's validation.id: another job's
     # answers are refused whole, one line, whatever they hold (the same questions in two folders share fp and seed)
@@ -4021,6 +4511,15 @@ def read(folder, ident=None, same_page=False):
                                               f"the copied text only"))
     # (Pass 74) a text holding no page-id line at all (a chat reply, SKILL.md § 3) is fixed by its lines, never by a copy
     chat = ident is None and not any(s.startswith((IDENT_WORD, "chat-id")) for s in LINE_RE.split(unicodedata.normalize("NFC", pasted)))
+    # (planning) an entry's comment, on the version of the planning it was written on; a `page-id` line there and not taken is
+    # one of `refused`, said below; the documents of a database hold no item's version, their fp (this file's) covers each
+    said_id = ident or got["ident"]
+    if said_id is not None or chat:
+        versions = (None if said_id is None or said_id.get("via") == "chat" else said_id["v"] if said_id["v"] is not None else
+                    identity(doc)["v"] if said_id["fp"] == fingerprint(doc) else {})
+        guard = entry_guard(pasted, doc, versions, ANSWERS_NAME, path)
+        if guard:
+            return 1, guard
     # (O22) a chat confirmation: the text ends on the `chat-id` line `confirm` printed (his yes or no per changed item,
     # given in the chat, SKILL.md § 3). Read only while the folder is still that correction round, every item and every
     # decided question restated; `read` writes its VALIDÉ (the time of this reading), never the text
@@ -4075,7 +4574,8 @@ def read(folder, ident=None, same_page=False):
         got["validated"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     # (owner 2026-12-15, audit 14 F4) nor can it restate an item's verdict (approved on the page alone, SKILL.md § 3): read,
     # it would empty every `Votre verdict`, `Empreinte` and the VALIDÉ line. Refused whole, one line naming the page
-    if chat and doc["items"]:
+    # (planning) an item shown for information holds none of them: a chat reply beside it is read as with no item
+    if chat and any(not v["info"] for v in doc["items"]):
         return 1, [f"FAIL: this text holds no {IDENT_WORD} line (a chat reply) and {FILE_NAME} holds an item to validate, "
                    f"approved on the page alone - {path} is unchanged; give the owner the page "
                    f"{os.path.join(base, PAGE_NAME)} and read the text it copies"]
@@ -4119,9 +4619,9 @@ def read(folder, ident=None, same_page=False):
         # (Pass 53 review A-001) nor an item's `bon pour moi`: written with the item's version now, the next page would
         # start it approved; left out, the item stays unreviewed and is asked again (`à corriger` approves nothing: kept)
         held = sorted((vid for vid, a in got["v"].items() if a["kind"] == "ok"), key=number)
-        left = ([f"VALIDÉ {got['validated']}"] if got["validated"] else []) + [f"{vid} : bon pour moi" for vid in held]
+        left = ([f"{'ENVOYÉ' if sends else 'VALIDÉ'} {got['validated']}"] if got["validated"] else []) + [f"{vid} : bon pour moi" for vid in held]
         draft = (f"draft: no {IDENT_WORD} line (an older page, or a text the page did not copy)"
-                 + (f": {', '.join(left)} left out" if left else "") + DRAFT_TAIL)
+                 + (f": {', '.join(left)} left out" if left else "") + (SENT_TAIL if sends else DRAFT_TAIL))
         got["validated"] = None
         for vid in held:
             del got["v"][vid]
@@ -4143,7 +4643,8 @@ def read(folder, ident=None, same_page=False):
         if told:
             return 1, told + [f"FAIL: a chat confirmation refused - {path} is unchanged"]
     gaps = version_gaps(ident, doc, job) if ident is not None else []
-    if gaps and new != text:
+    # (planning) with nothing to validate, no read ever moves the file: « the same answers read twice » excuses no version there
+    if gaps and (new != text or sends):
         # (Pass 59, audit h F1) only the answers moved (a read since the page was built): a draft read from that page is
         # confirmed in chat; a page built again would start without its comments and its `à corriger`
         seed_only = version_gaps(dict(ident, seeds=set()), doc, job) == []
@@ -4155,7 +4656,11 @@ def read(folder, ident=None, same_page=False):
             + ("run `confirm` again and show him the new message" if via_chat else
                "a draft already read from that page is confirmed by his plain yes in chat; build the page again only to "
                "change answers" if seed_only else "build the page again and ask the owner again")
-            + " (the same answers read twice change nothing and are read)"]
+            + ("" if sends else " (the same answers read twice change nothing and are read)")]
+    out = [ok_line(path, stats)] + contract(doc, got)
+    out = out if ident is not None else out[:-1] + [draft] + out[-1:]
+    if sends:
+        return 0, out
     # (real-use 2026-12-18) a `seen` that is no folder (a file of his) is never replaced: refused before anything is written
     seen_dir = os.path.join(base, SEEN_DIR)
     if os.path.lexists(seen_dir) and not os.path.isdir(seen_dir):
@@ -4163,8 +4668,7 @@ def read(folder, ident=None, same_page=False):
                          f"nothing written; expected no file of that name in the validation folder (move it aside)")
     write_file(path, (b"\xef\xbb\xbf" if bom else b"") + new.encode("utf-8"))
     keep_seen(base, doc)
-    out = [ok_line(path, stats)] + contract(doc, got)
-    return 0, out if ident is not None else out[:-1] + [draft] + out[-1:]
+    return 0, out
 
 
 # --- reading the answers from the Claude artifact's database ------------------------------------
@@ -4241,15 +4745,17 @@ def doc_order(q):
     return ("QVCD".index(q[0]), number(q))
 
 
-def stamp_gap(stamp, docs):
+def stamp_gap(stamp, docs, sends=False):
     """(Pass 52, audit 2026-11-11 f F1) Why the `valide` document's stamp does not approve the exported answers, or
     None when it does. The page writes, beside a stamp, `lines`: every other document's line as the owner had it at
     « Valider » (page_template.html, `bodies`). It approves the export only when those lines equal the export's, id for
     id: none missing, none extra, none changed. An empty line and an absent document are the same (no answer: the
-    reader renders neither). No `lines` at all: a page built before Pass 52, or a hand-made export."""
+    reader renders neither). No `lines` at all: a page built before Pass 52, or a hand-made export. `sends`: the page has
+    nothing to validate, its stamp is « Envoyer mes commentaires »'s, `ENVOYÉ`."""
     # (Task 2 review E2) the stamp named in its canonical word, as read --paste's draft line names it, whatever its language
-    en = VOCAB["en"].stamp + " "
-    said = VOCAB["fr"].stamp + " " + stamp["line"][len(en):] if stamp["line"].startswith(en) else stamp["line"]
+    said = stamp["line"]
+    for en, fr in ((VOCAB["en"].stamp, VOCAB["fr"].stamp), (VOCAB["en"].sent, VOCAB["fr"].sent)):
+        said = fr + said[len(en):] if said.startswith(en + " ") else said
     if "lines" not in stamp:
         return f"{said} names no answers (an older page): publish the page again"
     want = {k: v for k, v in stamp["lines"].items() if v}
@@ -4259,7 +4765,7 @@ def stamp_gap(stamp, docs):
         ("missing", [q for q in want if q not in have]),
         ("extra", [q for q in have if q not in want]))]
     named = "; ".join(f"{what}: {', '.join(ids)}" for what, ids in gaps if ids)
-    return f"{said} approved other answers ({named})" if named else None
+    return f"{said} {'was put on other comments' if sends else 'approved other answers'} ({named})" if named else None
 
 
 def read_db(folder):
@@ -4308,7 +4814,9 @@ def read_db(folder):
             refused.append(f"FAIL {shown}: its `lines` is not the page's list - expected an object of lines by id")
         elif fp is not None and doc["fp"] != fp:
             refused.append(f"FAIL {shown}: written by a page of other questions (fp {doc['fp']}, expected {fp}) - "
-                           f"expected the export of the artifact built from this {FILE_NAME}")
+                           f"expected the export of the artifact built from this {FILE_NAME}"
+                           + ("; a comment on an entry: the planning changed since that page was built, if it is this one: build the "
+                              "page again and ask him to comment that page" if entry_comments(doc["line"], stats["doc"]) else ""))
         else:
             docs.append((doc_order(q), q, doc["line"], shown))
             seeds.add(doc.get("seed") if isinstance(doc.get("seed"), str) else None)  # (Pass 53) its round, read below
@@ -4318,7 +4826,9 @@ def read_db(folder):
     if refused:
         return 1, refused + [f"FAIL: {len(refused)} document(s) of {export if os.path.isdir(export) else listing} refused - nothing written; export the "
                              f"page's collection again, or publish the page built from this {FILE_NAME}"]
-    gap = stamp_gap(stamp, docs) if stamp is not None and stamp["line"] else None
+    sends = not fails and nothing_to_validate(stats["doc"])
+    # the other kind's stamp stays among the lines, whatever its `lines`: read() refuses it by its word, never a draft
+    gap = stamp_gap(stamp, docs, sends) if stamp is not None and stamp["line"] and not other_stamp(stamp["line"], sends) else None
     docs = [d for d in sorted(docs) if d[2] and not (gap and d[1] == "valide")]
     # an import `read` refuses (exit 1) or cannot write (exit 2) leaves answers.txt as it was, or absent (Pass 21, audit
     # A-004): its bytes kept here, put back after any refusal; the two writes cannot be one on Windows
@@ -4362,7 +4872,7 @@ def read_db(folder):
         if m and 0 < int(m.group(1)) <= len(docs):
             out[i] = f"{s} (document {docs[int(m.group(1)) - 1][3]})"
     if gap and not code:
-        out.insert(len(out) - 1, f"draft: {gap}{DRAFT_TAIL}")
+        out.insert(len(out) - 1, f"draft: {gap}{SENT_TAIL if sends else DRAFT_TAIL}")
     return code, out
 
 
@@ -4412,15 +4922,24 @@ def clipboard_text():
     raise UsageError("no clipboard reader on this computer - ask him to paste his answers in the chat")
 
 
-def earlier_version(ident, qtext, base, job):
-    """(Task 8 review F2) -> True when the `page-id` line `ident` (an IDENT_RE match) answers another version of the page than
-    the one build would write now from `qtext` (its fp, seed, item versions, job): a text copied before a read moved the
-    seed, in an earlier round, or before an item changed. A file that lints with a FAIL: False (read reports it)."""
+def judged(qtext, base):
+    """-> the checked questions file of a folder, or None when it lints with a FAIL (read says it)."""
     fails, _, stats = lint(qtext, base)
-    return bool(not fails and stats.get("doc") and version_gaps(
+    return None if fails else stats["doc"]
+
+
+def earlier_version(ident, doc, job):
+    """(Task 8 review F2) -> True when the `page-id` line `ident` (an IDENT_RE match) answers another version of the page than
+    the one build would write now from `doc` (its fp, seed, item versions, job): a text copied before a read moved the
+    seed, in an earlier round, or before an item changed. `doc` None, a file that lints with a FAIL: False (read reports it)."""
+    return bool(doc and version_gaps(
         {"fp": ident.group(1), "seeds": {"" if ident.group(2) == "-" else ident.group(2)},
-         "v": dict(re.findall(r" (V[0-9]+)=([0-9a-f]{16})", ident.group(4) or "")), "jobs": {ident.group(3)}},
-        stats["doc"], job))
+         "v": item_versions(ident), "jobs": {ident.group(3)}}, doc, job))
+
+
+def item_versions(ident):
+    """-> {Vnn: fingerprint} of a `page-id` line (an IDENT_RE match)."""
+    return dict(re.findall(r" (V[0-9]+)=([0-9a-f]{16})", ident.group(4) or ""))
 
 
 def read_clipboard(folder, grab=None, stamp=None):
@@ -4450,21 +4969,29 @@ def read_clipboard(folder, grab=None, stamp=None):
     if not ident or not job or ident.group(3) != job[0]:
         raise UsageError("the clipboard holds no copied text of this validation (its last line is not this page's "
                          "page-id) - nothing written; ask him to paste his answers in the chat")
-    if earlier_version(ident, qtext, base, job[0]):
+    doc = judged(qtext, base)
+    # (planning) his message's own text, an entry commented on an earlier version of the planning: pasted, it would be refused alike
+    guard = entry_guard(data.decode("utf-8"), doc, item_versions(ident), "clipboard", path) if doc and same_stamp(lines, stamp, doc) else []
+    if guard:
+        return 1, guard
+    if earlier_version(ident, doc, job[0]):
         raise UsageError("the clipboard holds a copied text of an earlier version of this page - nothing written; "
                          "ask him to paste his answers in the chat")
-    if not same_stamp(lines, stamp):
+    if not same_stamp(lines, stamp, doc):
         raise UsageError("the clipboard's validation line is not the one in his message - nothing written; "
                          "save his message as answers.txt and run read --paste")
     return read_saved(folder, base, data)
 
 
-def same_stamp(lines, stamp):
+def same_stamp(lines, stamp, doc=None):
     """-> True when `stamp` (his message's `VALIDÉ <date> <time>` line, `VALIDATED` on an English page, or `none`; None:
-    not given) is the last such line of `lines` (stripped, non-empty), both absent counting as equal; spaces collapsed."""
+    not given) is the last such line of `lines` (stripped, non-empty), both absent counting as equal; spaces collapsed.
+    In a folder with nothing to validate (`doc`), that line is `ENVOYÉ …`, `SENT …` on an English page; `doc` None (the file
+    lints with a FAIL, its kind unknown): a line of either kind, and read says what is wrong in the file."""
     if stamp is None:
         return True
-    own = [x for x in lines if STAMP_RE.match(x) or VOCAB["en"].stamp_re.match(x)]
+    kinds = ("stamp_re", "sent_re") if doc is None else ("sent_re",) if nothing_to_validate(doc) else ("stamp_re",)
+    own = [x for x in lines if any(getattr(v, k).match(x) for v in VOCAB.values() for k in kinds)]
     his = " ".join(stamp.split())
     return (own[-1] if own else "none") == (his if his.lower() != "none" else "none")
 
@@ -4531,10 +5058,15 @@ def read_window(folder, stamp=None):
     if not ident or not job or ident.group(3) != job[0]:
         raise UsageError(f"{WINDOW_ANSWERS_NAME} holds no copied text of this validation - nothing written; save his "
                          f"message as answers.txt and run read --paste")
-    if earlier_version(ident, qtext, base, job[0]):
+    doc = judged(qtext, base)
+    # (planning) as read_clipboard(): the window's text left where it is
+    guard = entry_guard(data.decode("utf-8"), doc, item_versions(ident), WINDOW_ANSWERS_NAME, path) if doc and same_stamp(lines, stamp, doc) else []
+    if guard:
+        return 1, guard
+    if earlier_version(ident, doc, job[0]):
         raise UsageError(f"{WINDOW_ANSWERS_NAME} holds a copied text of an earlier version of this page - nothing "
                          f"written; save his message as answers.txt and run read --paste")
-    if not same_stamp(lines, stamp):
+    if not same_stamp(lines, stamp, doc):
         raise UsageError(f"the validation line {WINDOW_ANSWERS_NAME} holds is not the one in his message - nothing "
                          f"written; save his message as answers.txt and run read --paste")
     result = read_saved(folder, base, data)
@@ -4583,7 +5115,8 @@ def main():
                            f"({WINDOW_ANSWERS_NAME}) as {ANSWERS_NAME}, once, then reads it as --paste does")
     r.add_argument("--same-page", action="store_true", help="with --paste, after the refusal that names this flag and his yes: takes the text of a "
                                                             "page of these very questions built under another validation.id; no other text")
-    r.add_argument("--stamp", metavar="LINE", help="with --clipboard or --window: his message's VALIDÉ (VALIDATED) line, or none; another one there "
+    r.add_argument("--stamp", metavar="LINE", help="with --clipboard or --window: his message's VALIDÉ (VALIDATED) line (ENVOYÉ, SENT on a page with nothing "
+                                                   "to validate), or none; another one there "
                                                    "refuses the text")
     a = p.parse_args()
 

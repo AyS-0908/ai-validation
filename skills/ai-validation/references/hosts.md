@@ -17,5 +17,6 @@ Tell him the one gesture of the place in use, never the others:
 - A window (`references/window.md`): « Valider » sends the answers (Claude Desktop: when they wait in the chat's box, he presses Enter); nothing arrives → he clicks the copy button and pastes.
 - A drawing in the Claude chat (`references/claude-chat.md`): « Valider » puts his answers in his message box, he presses Send.
 - A Claude artifact (`references/claude-artifact.md`): « fait » suffices.
+- Nothing to validate on the page (`SKILL.md` § 4): the same gesture, by « Envoyer mes commentaires » in place of « Valider »; the copy button is « Copier vos commentaires »; his text holds `ENVOYÉ`.
 
 An English page: “Validate”, “Copy your answers”, “See the text the AI will read” (every label: `references/page.md`'s table); he writes “done” where this file says « fait ».

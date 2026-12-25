@@ -1,13 +1,13 @@
 # Questions file - grammar
 
-Read §§ 1-4 in one read, from the top down to the heading `## 5.` (no search first), before writing `<project>\validation\<slug>\questions.md`; § 5 or § 6 when `build` prints a `FAIL` or a `note` line; § 9 to know what `read` writes. An item to validate: `references/items.md`; a comment line: `references/comments.md`. Checked by `build` (`SKILL.md` § 3); the owner's answers are written into it by `read` (§ 9).
+Read §§ 1-4 in one read, from the top down to the heading `## 5.` (no search first), before writing `<project>\validation\<slug>\questions.md`; § 5 or § 6 when `build` prints a `FAIL` or a `note` line; § 9 to know what `read` writes. An item to validate: `references/items.md` (a planning: `references/planning.md`); a comment line: `references/comments.md`. Checked by `build` (`SKILL.md` § 3); the owner's answers are written into it by `read` (§ 9).
 
 ## 1. Shape of the file
 
 In this order:
 
 0. One line `# Title`: it names the owner's page in about six words, its subject (`# Atelier vélo : page de réservation`), never what he does with it nor what this file is (the page says both). Without it the page is named after its folder. From the second round, the line right after it may hold `VALIDÉ <YYYY-MM-DD> <HH:MM>` (written by `read`, § 9). Anywhere else, or in another shape, that line is ordinary text.
-1. Chapters `## n. Title`: plain explanation, in the owner's language. The first is the objective: at most 40 words, opening on « Valider … »: what he validates and what comes next; a chapter states its rule or fact, never counts or sums up its questions (the page does). A chapter holding questions or items names its tab: its title is 3 words at most, small words (« le », « de », « à »…) aside, as a software tab names its screen (`## 2. Paiement`, `## 3. Les rappels`); the explanation goes in its text. A question chapter's text never repeats its heading (the page shows it above): one short sentence, or a bulleted list for several points. No chapter says how the page works (the advice already ticked, how to comment or to answer): the page says it. A glossary chapter when tool words appear: one line `- **<mot> :** <définition>` per word.
+1. Chapters `## n. Title`: plain explanation, in the owner's language. The first is the objective: at most 40 words, opening on « Valider … »: what he validates and what comes next (nothing to validate, every item shown for information: « Voir … », “See …” in an English file: what he looks at); a chapter states its rule or fact, never counts or sums up its questions (the page does). A chapter holding questions or items names its tab: its title is 3 words at most, small words (« le », « de », « à »…) aside, as a software tab names its screen (`## 2. Paiement`, `## 3. Les rappels`); the explanation goes in its text. A question chapter's text never repeats its heading (the page shows it above): one short sentence, or a bulleted list for several points. No chapter says how the page works (the advice already ticked, how to comment or to answer): the page says it. A glossary chapter when tool words appear: one line `- **<mot> :** <définition>` per word.
 2. Questions: each one inside the chapter of the rule it concerns, as a quote block (lines starting with `> `).
 3. `## Ce que je décide seul`: always present, may be empty.
 4. `## Registre des décisions`: the last section.
@@ -40,8 +40,10 @@ The words in bold (`Aujourd'hui`, `Choix A`, `Mon conseil`...), the two section 
 | `Fichier` | `File` |
 | `À vérifier` | `To check` |
 | `Votre verdict` | `Your verdict` |
+| `Pour information : oui` (a planning only looked at) | `For information: yes` |
 | `Empreinte` | `Fingerprint` |
 | `VALIDÉ` | `VALIDATED` |
+| `ENVOYÉ` (nothing to validate) | `SENT` |
 | `decided autre` (a register cell) | `decided other` |
 | `par défaut` | `default` |
 | `autre` | `other` |
@@ -54,8 +56,9 @@ The words in bold (`Aujourd'hui`, `Choix A`, `Mon conseil`...), the two section 
 | `changer`, `ajouter`, `supprimer`, `question`, `réécrire` (a comment's request) | `change`, `add`, `remove`, `question`, `rewrite` |
 | `texte` (a comment's anchor) | `text` |
 | `(à 0:05` (a comment's second) | `(at 0:05` |
+| `(entrée <id>)` (a comment's entry of a planning) | `(entry <id>)` |
 
-From `par défaut` down, with `VALIDÉ`: the words of the pasted text (`SKILL.md` § 4). `read` takes them in either column, and writes this file's words (§ 9).
+From `par défaut` down, with `VALIDÉ` and `ENVOYÉ`: the words of the pasted text (`SKILL.md` § 4). `read` takes them in either column, and writes this file's words (§ 9).
 
 ## 2. A complete small file
 
@@ -114,7 +117,7 @@ Valider la confirmation des inscriptions, expliquée en mots simples.
 | `Enjeu` | yes | what holds whatever the choice (what one choice changes goes in its effect), in at most 40 words |
 | `Mon conseil` | yes | a choice letter or `aucun`, then ` — ` and a one-line reason |
 | `Dépend de` | no | `Qnn=X`: the question is moot unless question `Qnn` is answered `X` |
-| `Porte sur` | no | `Vnn`: the item (§ 11) the choices are about: its change asks the question again |
+| `Porte sur` | no | `Vnn`: the item (§ 11) the choices are about: its change asks the question again until `read` has taken the answer; after it, ask it again yourself (`SKILL.md` § 2, a later round) |
 | `Votre réponse précédente` | no: a later round only | the owner's earlier answer, moved here from `Votre décision` to ask the question again (`SKILL.md` § 2, a later round) |
 | `Votre décision` | yes | nothing: the writer leaves it empty (after `read`: the owner's answer, § 9) |
 
@@ -193,7 +196,7 @@ This file as the page shows it: `references/page.md`, read when explaining or ma
 
 ## 9. What `read` writes
 
-`read --paste` (`SKILL.md` § 5) writes the owner's answers into this file, and nothing else:
+`read --paste` (`SKILL.md` § 5) writes the owner's answers into this file, and nothing else (nothing under an item shown for information; nothing at all in a file with nothing to validate):
 
 - `> - **Votre décision :** <answer>` under each question: the line's quote mark, bullet and label are kept as written; `<answer>` is what follows `Qnn : ` in the pasted text (`B — <words>`, `par défaut A`, `pas clair — <words>`, `sans objet (Q02 ≠ A)`...); left empty when the text has no line for the question. On a question marked `Plusieurs réponses`, `X` may be several letters in alphabetical order, joined by `, ` (`A, C — <words>`, `par défaut A, C`); `read` refuses a list on any other question, and a letter written twice or out of order.
 - A reopened question that gets an answer: its `Votre réponse précédente` is emptied (its label line stays, the lines its value ran on to go, as for any value `read` replaces), or the file would break rule 13. With no line for it, the earlier answer stays: the question is still open.
@@ -211,4 +214,4 @@ Each `read` first removes what an earlier one wrote (those values and cells, the
 
 ## 11. Items to validate
 
-`references/items.md`: read before writing an item (a text, image, video, sound or web page he approves as written).
+`references/items.md`: read before writing an item (a text, image, video, sound or web page he approves as written). A planning, to approve or only to look at: `references/planning.md`.

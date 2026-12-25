@@ -1,12 +1,13 @@
 # The page - what it shows of the questions file
 
-Read when explaining the page to the owner or maintaining it; before a later round, its § Kept and asked again. What the writer of `questions.md` follows is `grammar.md` (items: `items.md`; comments: `comments.md`).
+Read when explaining the page to the owner or maintaining it; before a later round, its § Kept and asked again. What the writer of `questions.md` follows is `grammar.md` (items: `items.md`, `planning.md`; comments: `comments.md`).
 
 ## Kept and asked again
 
 - The browser keeps answers per validation (its folder's `validation.id`), not per file: a moved folder keeps them on that device; another browser or PC starts empty. Only the pasted text, or on Claude the artifact's database, travels.
 - Rebuilding a changed `questions.md` with no answer yet keeps given answers while their question is the same; what is asked again: § 1 below; `VALIDÉ`: `SKILL.md` § 4.
 - A `questions.md` holding answers (a later round) builds from them (an item's `à corriger` only on an unchanged file); browser-kept ones count only if kept for that very validation and round.
+- A planning's label changed (`Pour information` put or taken away), then `build`, the data untouched: his stamp (`VALIDÉ` or `ENVOYÉ`) goes with no line saying so and the button waits for him: a stamp covers only what the page asked when he pressed it. In a round whose file holds no answer yet, his answers and comments stay, except that planning's own « Corriger » and its words, off the page and its text while it is look-only (back with the verdict; lost on Claude's database read from another device); in a later round: the bullet above.
 - A text item marked « changed » that should not be: remove its copy in `seen\`, never edit it.
 
 ## Labels in French and English
@@ -65,6 +66,75 @@ The labels below are the French page's. A `questions.md` written in the English 
 | Commenter à ce moment | Comment at this moment |
 | Commentaires / Test | Comments / Test |
 | Ordinateur / Téléphone | Computer / Phone |
+
+### The words of a planning, and of a page with nothing to validate
+
+`{…}`: what the page fills in; « … » before « : » or “:”: the line goes on from the one before it. The same strings as the page's code (`scripts\page_template.html`, `PAGE_TEXT` of `scripts\validation.py`): change them together.
+
+A planning:
+
+| French | English | Where |
+|---|---|---|
+| une entrée du planning | an entry of the planning | the hint under the title, « … ou cliquez sur … » |
+| entrée « {x} » | entry “{x}” | where a comment stands |
+| cette entrée. | this entry. | the refusal of a comment with no words, « Écrivez vos mots : ce que vous demandez pour … » |
+| Mois | Month | the view |
+| Liste | List | the view |
+| Mois précédent | Previous month | ‹, read aloud |
+| Mois suivant | Next month | ›, read aloud |
+| Tous | All | first line of the two menus |
+| Statut | Status | the menu of a narrow screen |
+| + 1 autre | + 1 more | the fifth entry of a day |
+| + {n} autres | + {n} more | the entries of a day past the fourth |
+| Sans date ({n}) | No date ({n}) | under the month and the list |
+| Sans date | No date | an entry's window |
+| Date | Date | an entry's window |
+| Aucune entrée. | No entry. | the list of a month with nothing to show |
+| Aucune entrée datée. | No dated entry. | the list of a planning with no date at all |
+| aujourd'hui | today | beside today's name in the list |
+| Fermer | Close | an entry's window |
+| 💬 Commenter | 💬 Comment | an entry's window |
+| Données lues le {day}/{month}/{year} à {time} | Data read on {year}-{month}-{day} at {time} | over the planning |
+| Groupe | Group | the group menu, when the data file names none |
+| Lieu | Place | an entry's window, when the data file names none |
+| Aucune entrée. | No entry. | a planning with no entry |
+| Image absente : {name} | Image missing: {name} | an image not found |
+| Image non incluse : page trop lourde | Image not included: page too heavy | an image left out by weight |
+
+A page with nothing to validate (every item `Pour information`): each line on the right takes the place of the one on its left. The lines not listed stay the ordinary ones.
+
+| Ordinary page | Page with nothing to validate | In English | Where |
+|---|---|---|---|
+| ✅ Validation | 💬 Mes commentaires ({n}) | 💬 My comments ({n}) | the last tab |
+| Valider | Envoyer mes commentaires | Send my comments | the button |
+| Annuler la validation | Annuler l'envoi | Cancel sending | its undo |
+| Copier vos réponses | Copier vos commentaires | Copy your comments | the copy button |
+| Vos réponses, en texte | Vos commentaires, en texte | Your comments, as text | the text, read aloud |
+| VALIDÉ | ENVOYÉ | SENT | the copied text |
+| 💡 Sélectionnez des mots pour les commenter. | Regardez ; pour demander un changement, ouvrez une entrée, puis « Commenter ». | Look; to ask for a change, open an entry, then “Comment”. | the hint under the title |
+| « Valider » copie vos réponses : collez-les ensuite dans votre chatbot. | « Envoyer mes commentaires » les copie : collez-les ensuite dans votre chatbot. | “Send my comments” copies them: then paste them into your chatbot. | over the button |
+| « Valider » enregistre en ligne et copie vos réponses en secours : écrivez ensuite « fait » dans le chat. | « Envoyer mes commentaires » enregistre en ligne et copie vos commentaires en secours : écrivez ensuite « fait » dans le chat. | “Send my comments” saves online and copies your comments as a backup: then write “done” in the chat. | over the button, on Claude |
+| Validez pour envoyer vos réponses au chatbot. Par sécurité, copiez également si le chatbot redemande les réponses. | Envoyez pour transmettre vos commentaires au chatbot. Par sécurité, copiez également si le chatbot redemande les commentaires. | Send to hand your comments to the chatbot. To be safe, also copy them in case the chatbot asks for the comments again. | over the button, in a window |
+| Validez avant de quitter cette discussion : vos réponses peuvent sinon être perdues. | Envoyez avant de quitter cette discussion : vos commentaires peuvent sinon être perdus. | Send before you leave this conversation: your comments may be lost otherwise. | top of the page, in a window |
+| Gardé sur cet appareil : vous pouvez fermer la page et y revenir, vos réponses restent. | Gardé sur cet appareil : vous pouvez fermer la page et y revenir, vos commentaires restent. | Saved on this device: you can close the page and come back, your comments stay. | under the button |
+| Enregistrement impossible sur cet appareil : copiez vos réponses avant de fermer la page. | Enregistrement impossible sur cet appareil : copiez vos commentaires avant de fermer la page. | Saving is not possible on this device: copy your comments before closing the page. | under the button |
+| Enregistrement en ligne indisponible : cliquez le bouton copier, puis collez vos réponses dans le chat. | Enregistrement en ligne indisponible : cliquez le bouton copier, puis collez vos commentaires dans le chat. | Online saving unavailable: click the copy button, then paste your comments into the chat. | on Claude |
+| Enregistrement en ligne impossible : vos réponses restent sur cet appareil ; copiez-les avant de fermer la page. | Enregistrement en ligne impossible : vos commentaires restent sur cet appareil ; copiez-les avant de fermer la page. | Online saving failed: your comments stay on this device; copy them before closing the page. | on Claude |
+| Enregistrement en ligne impossible ni sur cet appareil : copiez vos réponses avant de fermer la page. | Enregistrement en ligne impossible ni sur cet appareil : copiez vos commentaires avant de fermer la page. | Saving failed online and on this device: copy your comments before closing the page. | on Claude |
+| Non enregistré en ligne : vos réponses restent sur cet appareil ; copiez-les avant de fermer la page. | Non enregistré en ligne : vos commentaires restent sur cet appareil ; copiez-les avant de fermer la page. | Not saved online: your comments stay on this device; copy them before closing the page. | on Claude |
+| Non enregistré en ligne ni sur cet appareil : copiez vos réponses avant de fermer la page. | Non enregistré en ligne ni sur cet appareil : copiez vos commentaires avant de fermer la page. | Not saved online nor on this device: copy your comments before closing the page. | on Claude |
+| Validé le {when} | Envoyé le {when} | Sent on {when} | after the click |
+| … : réponses copiées, collez-les dans votre chatbot. | … : commentaires copiés, collez-les dans votre chatbot. | …: comments copied, paste them into your chatbot. | after the click |
+| … : enregistré en ligne, réponses copiées en secours ; écrivez « fait » dans le chat. | … : enregistré en ligne, commentaires copiés en secours ; écrivez « fait » dans le chat. | …: saved online, comments copied as a backup; write “done” in the chat. | after the click, on Claude |
+| … : Valider > Envoyer vos réponses du chat. | … : commentaires transmis au chat. S'il demande de les envoyer, appuyez sur Envoyer. | …: comments handed to the chat. If it asks to send them, press Send. | after the click, in Claude's window |
+| … : réponses transmises. Si elles restent dans la zone de message du chat, appuyez sur Envoyer. | … : commentaires transmis. S'ils restent dans la zone de message du chat, appuyez sur Envoyer. | …: comments handed over. If they stay in the chat's message box, press Send. | after the click, in another window |
+| … : appuyez sur Envoyer dans le chat. Zone de message vide ? Cliquez le bouton copier, puis collez vos réponses dans le chat. | … : appuyez sur Envoyer dans le chat. Zone de message vide ? Cliquez le bouton copier, puis collez vos commentaires dans le chat. | …: press Send in the chat. Message box empty? Click the copy button, then paste your comments into the chat. | after the click, in Claude's chat |
+| … : envoi direct refusé, réponses transmises à l’IA ; écrivez « fait » dans le chat. | … : envoi direct refusé, commentaires transmis à l’IA ; écrivez « fait » dans le chat. | …: direct sending refused, comments handed to the AI; write “done” in the chat. | after the click, in a window |
+| Pas de réponse du chat : cliquez le bouton copier, puis collez vos réponses dans le chat. | Pas de réponse du chat : cliquez le bouton copier, puis collez vos commentaires dans le chat. | No answer from the chat: click the copy button, then paste your comments into the chat. | no answer of the chat |
+| Réponses copiées | Commentaires copiés | Comments copied | after the copy button |
+| Réponses modifiées depuis la validation du {when} : validez à nouveau. | Commentaires modifiés depuis l'envoi du {when} : envoyez à nouveau. | Comments changed since you sent on {when}: send again. | after a change |
+| Questions modifiées depuis la validation du {when} : validez à nouveau. | Page modifiée depuis l'envoi du {when} : envoyez à nouveau. | Page changed since you sent on {when}: send again. | after a new build, in the last tab: seen at his next comment |
+| Validation du {when} donnée sur une version précédente de la page : validez à nouveau. | Envoi du {when} fait sur une version précédente de la page : envoyez à nouveau. | Sent on {when} from an earlier version of the page: send again. | after a new build |
 
 ## 1. What the page shows of this file (from grammar § 8)
 
@@ -161,6 +231,20 @@ The labels below are the French page's. A `questions.md` written in the English 
 - It is the text as shown, not as written: its letter case set by its style, its entities decoded (`&amp;` a `&`), its children's texts joined.
 - Saved: a numbered pin at the element's top left corner over the frame, shown while the element is shown and still says that text (in either mode), placed again after a click in the page, a resize or a switch; a click on it opens its comment's window, in either mode.
 
+### A planning
+
+- Drawn from its data file (`planning.md` § 1), whose reading's date it says: « Mois » (weeks from Monday, four entries a day, then « + n autres », which opens the list at that day) or « Liste » (the shown month's days holding an entry); entries with no date under both, « Sans date (n) ». « ‹ » and « › » stop at the first and the last month holding an entry; it opens on today's month when it stands between them, else on the nearer of the two.
+- Filters: a menu of the groups; a click on a status of the legend hides or shows its entries.
+- Under 640 px: « Liste » first, the statuses in a menu, one dot per entry in the month (a tap on a day opens the list there). The view, the month and the filters are kept nowhere.
+- A click on an entry opens its window: every field it holds, its images, its link, the comments on it, « 💬 Commenter », which opens the comment's window as on an image, saying « V1-01 · entrée « Devis de la cuisine » ». Saved: « 💬 n » on the entry. No comment by selecting words inside the planning.
+- To approve: « Ok » and « Corriger » under it, as on any item. Shown for information: no such button, no comments field, a title that never says « à corriger ».
+- Printed, or with no script: every entry, in one list.
+
+### A page with nothing to validate
+
+- No question, no own decision, every item shown for information: no « ✅ Validation ». From his first comment to the deletion of the last one, a last tab « 💬 Mes commentaires (n) »: its list, « Autres remarques », « Envoyer mes commentaires » (« Annuler l'envoi »), the copy button and the text. That button does all « Valider » does, `ENVOYÉ` in place of `VALIDÉ`; he may comment and send again as often as he wants. Its words: the last table above § 1.
+- A planning's label changed between two builds: § Kept and asked again.
+
 ### « ✅ Validation »
 
 - The last tab, « ✅ Validation »: « Ce qui reste » (by the card labels and the `Dnn` ids, the questions with no answer, those marked « pas clair », the advice left untouched (a decision of an earlier round excepted), the own decisions kept, those unticked, and last « Cartes pas encore ouvertes », the cards with a bordeaux title; each label or `Dnn` opening its card or decision in its tab); « Mes commentaires (n) » (below); « Autres remarques »; then the Valider block: the line « « Valider » copie vos réponses : collez-les ensuite dans votre chatbot. » (on Claude while the database saves: « « Valider » enregistre en ligne et copie vos réponses en secours : écrivez ensuite « fait » dans le chat. »), « Valider », beside it a copy button (« Copier vos réponses », owner 2026-12-15) that copies the text as it stands, `VALIDÉ` or not, and says « Réponses copiées » for two seconds (the clipboard refused: « Copie impossible : faites Ctrl+C sur le texte sélectionné ci-dessous. », the fold opened, the text selected), and « Annuler la validation » beside them while validated; where no database saves, also where the answers are saved; and, on every page (owner 2026-11-30), the copied text folded under « Voir le texte que l'IA lira ».
@@ -186,18 +270,3 @@ The labels below are the French page's. A `questions.md` written in the English 
 ### A viewer with no script
 
 - A viewer that runs no script (the Claude desktop app's file preview) shows the whole page in one column (the introduction, no glossary, the questions with their labels, « ❗ », rows and effects, the items with their text, image, video or web page, a video with no bar, a sound as an empty box (no bar: it cannot be heard there), a web page with no switch, where a link clicked inside it leaves the page in its frame: no script stops it there), under one line: open the file in Edge or Chrome to answer.
-
-## 2. What `read` refuses of a comment line (from `comments.md`)
-
-`read` refuses (exit 1, the line named, nothing written):
-
-- Any comment line: an id not written `C01`, `C02`… (`C1`, `C00`); an anchor other than `texte` or a `Qnn` / `Vnn` / `Dnn` of this file (`Texte`, `Q99`…); an excerpt or a new text that is empty or holds `«` or `»`; a no-break space, or more than one space, just inside its guillemets; a request outside the five; `réécrire` without its new text; a new text after another request, or equal to its excerpt; `changer`, `ajouter` or `question` with no words; a `Cnn` written twice (the line names the first).
-- On an image: a number not whole or outside 0 to 100 (`101`, `-1`, `32.5`, `032`), a frame of equal or reversed numbers (`x 6–6`, `x 94–6`), a hyphen or another dash for the en dash, a missing ` %`, space, comma or `)`, one number on one side and two on the other, `réécrire`; a place after a question, a text item, a web page, an own decision or `texte`; an excerpt after an image.
-- On a video: a place with no `à ` second (`(x 32 %, y 40 %)`, `(a 0:05, …`), a second not written `<m>:<ss>` (`à 5`, `à 0:5`, `à 0:60`, `à 00:05`, `à -0:05`, `à 0:05.5`, `à 1:00:05`), no `, ` right after it (`(à 0:05)` alone is a sound's place), `réécrire`, an excerpt after a video; a second in a place after an image, a text item, a question, an own decision or `texte`.
-- On a sound: the second refused as on a video, anything between it and its `)` (`(à 0:05 )`, `(à 0:05,)`, `(à 0:05, x 32 %, y 40 %)`), a point or a frame (`(x 32 %, y 40 %)`), `réécrire`, an excerpt after a sound; `(à 0:05)` after a video, an image, a text item, a web page, a question, an own decision or `texte`.
-
-## 3. What `read` refuses of a verdict line (from `items.md`)
-
-`read` refuses (exit 1, the line named, nothing written):
-
-- A verdict line: another verdict (`bon pour moi, merci`, `ok`, a dash with no words); a `Vnn` that is no item of this file (`V00`, `V99`); a `Vnn` written twice (the line names the first).

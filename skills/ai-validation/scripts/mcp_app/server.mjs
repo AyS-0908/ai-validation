@@ -34616,6 +34616,14 @@ var AI_WORDS = {
   fr: { validate: "« Valider »", stamp: "VALIDÉ", done: "« fait »" },
   en: { validate: "“Validate”", stamp: "VALIDATED", done: "“done”" }
 };
+var AI_VIEW = {
+  fr: { validate: "« Envoyer mes commentaires »", stamp: "ENVOYÉ" },
+  en: { validate: "“Send my comments”", stamp: "SENT" }
+};
+var viewOnly = (markup) => {
+  const items = markup.match(/<section class="v"[^>]*>/g) || [];
+  return items.length > 0 && items.every((t) => / data-info[ >=]/.test(t)) && !/<section class="q"|<input[^>]* data-d=/.test(markup);
+};
 async function showPage({ folder }, windows) {
   if (typeof folder !== "string" || !folder.trim()) return fail("Refused: give `folder`, the absolute path of a validation folder holding questions.md.");
   if (!path.isAbsolute(folder)) return fail(`Refused: \`${folder}\` is a relative path; give the validation folder's absolute path.`);
@@ -34644,7 +34652,8 @@ ${b.out}`);
   latest.set(key, id);
   const title = (/<title>([\s\S]*?)<\/title>/.exec(html) || [, ""])[1];
   const answers = path.join(target, "answers.txt");
-  const w = AI_WORDS[((lang) => Object.hasOwn(AI_WORDS, lang) ? lang : "fr")((/\sdata-lang="([^"]*)"/.exec(body) || [])[1])];
+  const lang = ((l) => Object.hasOwn(AI_WORDS, l) ? l : "fr")((/\sdata-lang="([^"]*)"/.exec(body) || [])[1]);
+  const w = { ...AI_WORDS[lang], ...viewOnly(markup) ? AI_VIEW[lang] : {} };
   const text = [
     "The validation page is built and handed to this app, which shows it in this conversation as a window when it can: you cannot see whether it did, so never tell the owner it is displayed. build printed:",
     b.out,
