@@ -15,6 +15,7 @@ La page est en français pour un lecteur français, en anglais pour tout autre.
 | Claude (appli de bureau) | « Plugins », « Ajouter », « Ajouter une marketplace », collez `https://github.com/AyS-0908/ai-validation`, puis « Ajouter » sur le plugin. Activez la synchronisation automatique (« Sync automatically ») pour recevoir les nouvelles versions. |
 | ChatGPT sur ordinateur (Codex) | Collez la phrase ci-dessous dans un chat. |
 | Antigravity | Collez la phrase ci-dessous dans un chat. |
+| ChatGPT et Gemini dans le navigateur | Pas pris en charge pour l'instant. |
 
 > Installe le plugin ai-validation depuis https://github.com/AyS-0908/ai-validation en suivant son fichier INSTALL.md.
 
@@ -24,7 +25,7 @@ Sauf si vous avez changé ses réglages, l'appli vous demande votre accord avant
 
 Dites « page de validation » dans un chat, ou laissez l'IA proposer la page quand elle a beaucoup de questions.
 
-- Claude : la page s'affiche dans la discussion (repliée : cliquez pour l'ouvrir). Répondez, cliquez « Valider » : vos réponses arrivent dans votre zone de message, appuyez sur Envoyer. Rien ne s'affiche, elle reste sur « Chargement de la page… », ou vous êtes sur téléphone ? Écrivez « lien ». Pour une page longue ou avec des images, l'IA vous donne ce lien d'elle-même : la page s'ouvre dans Claude, visible par vous seul ; cliquez « Valider », puis écrivez « fait ».
+- Claude : la page s'affiche dans la discussion (repliée : cliquez pour l'ouvrir). Répondez, cliquez « Valider » : vos réponses arrivent dans votre zone de message, appuyez sur Envoyer. Sur téléphone, la page ne s'affiche pas dans la discussion : dites-le dans votre demande (« page de validation, je suis sur téléphone ») ou écrivez « lien ». Sur ordinateur, rien ne s'affiche ou elle reste sur « Chargement de la page… » ? Écrivez « lien » aussi. Pour une page longue ou avec des images, l'IA vous donne ce lien d'elle-même : la page s'ouvre dans Claude, visible par vous seul ; cliquez « Valider », puis écrivez « fait ».
 - ChatGPT sur ordinateur et Antigravity : la page s'ouvre dans une fenêtre du chat. Cliquez « Valider » : vos réponses arrivent seules à l'IA.
 - Pas de fenêtre ? La page s'ouvre dans votre navigateur. Cliquez « Valider », puis collez vos réponses dans le chat.
 

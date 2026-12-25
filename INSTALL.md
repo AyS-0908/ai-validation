@@ -41,7 +41,7 @@ Say that the plugin is installed, that the app must be closed completely and ope
 
 ## Claude
 
-The user does it in the app, no command: « Plugins », « Add », « Add marketplace », the address https://github.com/AyS-0908/ai-validation, then « Add » on the plugin. On a computer, Python 3 must be there (part 1); nothing else to install. The page shows inside the chat, or by a link when it is long, holds pictures, or on a phone.
+The user does it in the app, no command: « Plugins », « Add », « Add marketplace », the address https://github.com/AyS-0908/ai-validation, then « Add » on the plugin. On a computer, Python 3 must be there (part 1); nothing else to install. The page shows inside the chat, or by a link when it is long or holds pictures. On a phone the page in the chat does not show: the user says « phone » or « link » and gets the link.
 
 ## Update
 

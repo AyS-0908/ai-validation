@@ -7,11 +7,12 @@ Read when `build --chat` printed `chat: <path>` (`SKILL.md` § 4). That drawing 
 1. Read the file of the `chat:` line whole (a reading tool that cuts a long line or a long file → print it in parts).
 2. Call the drawing tool (`show_widget`) with that text as its code, character for character: nothing shortened, reworded, corrected or added; `title` = the folder's `<slug>`, `_` between its words. The drawing checks its own copy and refuses to show a page that differs. The tool's description asks for its drawing guide (`read_me`) first: skip it, the code is ready; only a call refused for it → load it once, then call again.
 3. Tell him, in his language (an English page's own words: `references/page.md`'s table; “Loading the page…”). You cannot see the drawing: say where it is, never that it shows.
+   - First line of your message, before anything else (you cannot see his device, and Claude's phone apps show no drawing): « Sur téléphone ? Écrivez « lien ». » (“On a phone? Write “link”.”).
    - The page is in the chat, just above (folded: he opens it): one tab per section, « ✅ Validation » last, the advised choice already selected, a document's « Ok » already pressed; « Pas clair » asks for a new explanation.
    - He answers, then « Valider » in « ✅ Validation » puts his answers in his message box, and he presses Send, before he leaves the conversation: nothing is kept. Message box empty → the copy button beside « Valider », then he pastes.
    - He changes an answer after « Valider » → he empties his message box first, then « Valider » again.
-   - Nothing to validate (`SKILL.md` § 4): in place of the first two, the planning is in the chat, just above; after his first comment, « Envoyer mes commentaires » in « 💬 Mes commentaires » puts them in his message box, and he presses Send (the text then holds `ENVOYÉ`, never `VALIDÉ`).
-   - Nothing shows, it stays on « Chargement de la page… », or he is on his phone → he writes « lien » (“link”).
+   - Nothing to validate (`SKILL.md` § 4): the phone line stays; in place of the next two, the planning is in the chat, just above; after his first comment, « Envoyer mes commentaires » in « 💬 Mes commentaires » puts them in his message box, and he presses Send (the text then holds `ENVOYÉ`, never `VALIDÉ`).
+   - Nothing shows, or it stays on « Chargement de la page… » → he writes « lien » (“link”) too.
 
 A later round: `build --chat` again, a new drawing; only the last one counts, tell him.
 

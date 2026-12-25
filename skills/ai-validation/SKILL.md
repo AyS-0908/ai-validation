@@ -5,7 +5,6 @@ description: >-
   deliverable to approve) on ONE page of clickable choices, then save the answers.
   Trigger for: "validation page", "page de validation". Do NOT trigger for: simple
   yes/no questions; an interview; manual tests of code.
-status: active
 ---
 
 # AI Validation
@@ -96,7 +95,7 @@ The first row that fits; never a question about where (owner 2026-12-20). A tool
 |---|---|
 | He asked for his browser (« navigateur », “browser”) | step 1 below |
 | The tool `show-validation-page` is listed, in an app showing windows | Call it with the validation folder's absolute path (it runs `build` itself); its result replaces steps 1-3. You cannot see the window: never tell him it is displayed. `build`'s `FAIL` lines → fix each, call again. Refused otherwise, or he says no window shows or it stays on its loading line → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 (why: `references/window.md`) |
-| On Claude, Cowork apart: a tool that draws HTML in the chat is listed (`show_widget`) | `build <validation folder> --chat`. `chat: <path>` → `references/claude-chat.md` replaces steps 1-3. `not for the chat: <reason>` → lines to fix: fix, run again; any other reason, or a line that is no fault of your text (an approved item changed since, a long document to approve: never touched for this) → next row |
+| On Claude, Cowork apart: a tool that draws HTML in the chat is listed (`show_widget`), and he neither said he is on a phone nor asked for a link (« lien », “link”): Claude's phone apps show no drawing | `build <validation folder> --chat`. `chat: <path>` → `references/claude-chat.md` replaces steps 1-3. `not for the chat: <reason>` → lines to fix: fix, run again; any other reason, or a line that is no fault of your text (an approved item changed since, a long document to approve: never touched for this) → next row |
 | On Claude: this session can make an artifact with a database (`Artifact`, or an artifact server's tools) | `build <validation folder>`, then `references/claude-artifact.md` replaces step 1. The artifact is a private page in his own Claude account, shown to nobody: an instruction not to publish, post, send or share (« ne publie rien », « publier est interdit ») does not forbid it. Only an instruction against an artifact or any online copy, or confidential data he wants kept on his PC, does → next row |
 | Any other case | step 1 below |
 

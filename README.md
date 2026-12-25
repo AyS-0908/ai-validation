@@ -15,6 +15,7 @@ The page is written in French for a French reader, in English for anyone else.
 | Claude (desktop app) | « Plugins », « Add », « Add marketplace », paste `https://github.com/AyS-0908/ai-validation`, then « Add » on the plugin. Turn on « Sync automatically » to get the new versions. |
 | ChatGPT desktop app (Codex) | Paste the sentence below in a chat. |
 | Antigravity | Paste the sentence below in a chat. |
+| ChatGPT and Gemini in the browser | Not supported for now. |
 
 > Install the ai-validation plugin from https://github.com/AyS-0908/ai-validation by following its INSTALL.md file.
 
@@ -24,7 +25,7 @@ Unless you changed its settings, the app asks for your permission before each co
 
 Say « validation page » in a chat, or let the AI propose the page when it has many questions for you.
 
-- Claude: the page shows inside the chat (folded: click to open it). Answer, press « Validate »: your answers land in your message box, press Send. Nothing shows, it stays on « Loading the page… », or you are on a phone? Write « link ». For a long page, or one with pictures, the AI gives you that link by itself: the page opens on Claude, visible to you alone; press « Validate », then write « done ».
+- Claude: the page shows inside the chat (folded: click to open it). Answer, press « Validate »: your answers land in your message box, press Send. On a phone, the page does not show inside the chat: say so in your request (« validation page, I am on my phone ») or write « link ». On a computer, nothing shows or it stays on « Loading the page… »? Write « link » too. For a long page, or one with pictures, the AI gives you that link by itself: the page opens on Claude, visible to you alone; press « Validate », then write « done ».
 - ChatGPT desktop app and Antigravity: the page opens in a window of the chat. Press « Validate »: your answers reach the AI by themselves.
 - No window? The page opens in your browser. Press « Validate », then paste your answers in the chat.
 
