@@ -14,4 +14,4 @@ python -B scripts/validation.py confirm <validation folder>
 5. His reply → `answers.txt` from the lines after `--- answers.txt ---`: each `<…>` replaced by his answer, an item's by his yes (`bon pour moi`) or his no (`à corriger — <his words>`), every other line kept as printed, the `chat-id` line last. His reply naming no item, or read two ways → ask it back in one line. English: `approved` / `to fix`.
 6. Then `SKILL.md` § 5 `read --paste`: its `validated:` is his approval, given in the chat; the record holds the same `VALIDÉ` line as his click on « Valider ». A no → correct, then `route` again.
 
-A corrected item keeps its `Votre verdict` as `read` wrote it: emptied, the round never goes to the chat. An image, video, sound or web page is approved on the page.
+A corrected item keeps its `Votre verdict` as `read` wrote it: emptied, the round never goes to the chat. An image, video, sound, web page, planning or diagram is approved on the page.

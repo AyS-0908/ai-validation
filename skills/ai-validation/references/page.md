@@ -1,6 +1,6 @@
 # The page - what it shows of the questions file
 
-Read when explaining the page to the owner or maintaining it; before a later round, its § Kept and asked again. What the writer of `questions.md` follows is `grammar.md` (items: `items.md`, `planning.md`; comments: `comments.md`).
+Read when explaining the page to the owner or maintaining it; before a later round, its § Kept and asked again. What the writer of `questions.md` follows is `grammar.md` (items: `items.md`, `planning.md`, `diagram.md`; comments: `comments.md`).
 
 ## Kept and asked again
 
@@ -66,6 +66,34 @@ The labels below are the French page's. A `questions.md` written in the English 
 | Commenter à ce moment | Comment at this moment |
 | Commentaires / Test | Comments / Test |
 | Ordinateur / Téléphone | Computer / Phone |
+
+### The words of a diagram
+
+`{…}`: what the page fills in. The same strings as the page's code (`scripts\page_template.html`): change them together. The words inside the frame are the editor's own (`scripts\diagram_kit.js`).
+
+| French | English | Where |
+|---|---|---|
+| « Ok » approuve le schéma tel que vous le laissez. | “Ok” approves the diagram as you leave it. | over the diagram |
+| Cliquez dans le schéma pour le modifier | Click in the diagram to edit it | on the diagram, before his first click in it |
+| Annuler mes modifications | Undo my changes | the button, once he changed something |
+| Rétablir mes modifications | Restore my changes | the same button, after his press on it |
+| Vos modifications ({n}) | Your changes ({n}) | under the diagram, over the lines below |
+| boîte renommée : « {a} » devient « {b} » | box renamed: “{a}” becomes “{b}” | a change |
+| boîte ajoutée : « {a} » | box added: “{a}” | a change |
+| boîte supprimée : « {a} » | box removed: “{a}” | a change |
+| flèche supprimée : « {a} » vers « {b} » | arrow removed: “{a}” to “{b}” | a change |
+| flèche ajoutée : « {a} » vers « {b} » | arrow added: “{a}” to “{b}” | a change |
+| texte de flèche : « {a} » devient « {b} » | arrow text: “{a}” becomes “{b}” | a change |
+| note : « {a} » | note: “{a}” | a text he wrote beside the boxes |
+| boîtes déplacées, rien d'autre ne change | boxes moved, nothing else changes | alone: places or sizes only |
+| Schéma vide : vos modifications ne seront pas transmises. « Annuler mes modifications » rétablit le schéma de départ ; pour tout refaire, choisissez « Corriger » et dites pourquoi. | Empty diagram: your changes will not be sent. “Undo my changes” brings back the starting diagram; to start over, choose “Fix” and say why. | in red: no box left with a text |
+| Schéma trop grand (200 boîtes et 400 flèches au plus) : vos modifications ne seront pas transmises. | Diagram too large (200 boxes and 400 arrows at most): your changes will not be sent. | in red |
+| Une boîte n'a pas de texte : elle ne sera pas transmise, ni ses flèches. | A box has no text: it will not be sent, nor its arrows. | in red |
+| Un texte dépasse {n} caractères : la suite ne sera pas transmise. | A text is over {n} characters: the rest will not be sent. | in red: a box's (500), an arrow's (100) |
+| Une flèche part d'une boîte et y revient : elle ne sera pas transmise. | An arrow starts from a box and comes back to it: it will not be sent. | in red |
+| Deux flèches relient les mêmes boîtes dans le même sens : une seule sera transmise. | Two arrows join the same boxes the same way: only one will be sent. | in red: two arrows from one box to another, the first kept, with its text or else the second's |
+| Une flèche n'est reliée qu'à une boîte : elle ne sera pas transmise. | An arrow is tied to one box only: it will not be sent. | an arrow with a loose end |
+| Le schéma ne s'ouvre pas : vos modifications ne seront pas transmises. Rechargez la page pour les retrouver. | The diagram does not open: your changes will not be sent. Reload the page to find them again. | in red, under the list: the editor failed while he had changes |
 
 ### The words of a planning, and of a page with nothing to validate
 
@@ -239,6 +267,19 @@ A page with nothing to validate (every item `Pour information`): each line on th
 - A click on an entry opens its window: every field it holds, its images, its link, the comments on it, « 💬 Commenter », which opens the comment's window as on an image, saying « V1-01 · entrée « Devis de la cuisine » ». Saved: « 💬 n » on the entry. No comment by selecting words inside the planning.
 - To approve: « Ok » and « Corriger » under it, as on any item. Shown for information: no such button, no comments field, a title that never says « à corriger ».
 - Printed, or with no script: every entry, in one list.
+
+### A diagram
+
+- Drawn from its data file (`diagram.md` § 1) in an editor of its own (Excalidraw), in a frame that loads nothing, keeps nothing and hands what he leaves in it to the page. Its words: § The words of a diagram, above.
+- On Claude the diagram opens once the artifact's database has answered (10 seconds at most): his saved version is shown first.
+- Before his first click a cover lies over the frame: the wheel scrolls the page. That click opens the editor to him: he moves, renames, draws, erases and rewires; Ctrl+Z there undoes his last gesture. A click anywhere else on the page puts the cover back.
+- Under it, « Vos modifications (n) »: the changes `read` will print, one for one; over them, what will not be sent. An edit presses neither « Ok » nor « Corriger ».
+- « Annuler mes modifications » brings the diagram back as built; « Rétablir mes modifications » takes its place until his next change and brings his version back, but an arrow tied to one box only.
+- « Plein écran »: the diagram, its buttons and its lines on the whole screen; where the browser refuses it, in the page's whole window (in a window inside a conversation: no such button).
+- His version is kept with his answers and makes a line of its own in the copied text, right after the item's (`diagram.md` § 3). « Valider » and the copy button first ask the editor for his last gesture, one second at most. On Claude: the `diagram` field of the item's document, and « Vnn diagram » among the lines the stamp names. No such line: a diagram as built, with no box left with a text, or too large.
+- Kept on the device for one drawing only: the data file changed, a place or a size included, the item is asked again and the page's validation goes.
+- An editor that fails, or says nothing for 10 seconds: the diagram as a list in its place (each box, then where its arrows go), no line of his version, a validation that held it gone; his changes stay kept for the page's next opening, and a red line under the list says so.
+- No comment by selecting words in it. Printed, or with no script: that same list, the diagram as built.
 
 ### A page with nothing to validate
 

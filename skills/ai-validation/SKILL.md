@@ -1,15 +1,15 @@
 ---
 name: ai-validation
 description: >-
-  Put the decisions you need from the user (several needing explanation, or a
-  deliverable to approve) on ONE page of clickable choices, then save the answers.
-  Trigger for: "validation page", "page de validation". Do NOT trigger for: simple
-  yes/no questions; an interview; manual tests of code.
+  ONE clickable page for the user, answers saved: several decisions to explain, or
+  anything to approve, even alone (document, image, video, sound, web mock-up,
+  workflow). Trigger for: "validation page", "page de validation". Do NOT trigger
+  for: simple yes/no questions; an interview; code tests.
 ---
 
 # AI Validation
 
-**ROLE: BLOCK** — called by another skill, or directly when you hold decisions for the user and no skill prepared them (you are then the calling skill below); one clear output, zero context assumed.
+**ROLE: BLOCK** — called by another skill, or directly when you hold decisions for the user, or anything he must approve, and no skill prepared them (you are then the calling skill below); one clear output, zero context assumed.
 
 ## Gotchas
 
@@ -30,7 +30,7 @@ description: >-
 - `validation.id`: written by `build` alone, never by you, never copied into another folder: this validation's identity (the page keeps his answers under it; `read` refuses another one's text). A new `# ` title gets a new one (a `build` note says so); the earlier title put back brings back the earlier validation. To restart from zero, move the folder aside; never delete his answers.
 - `answers.txt`: the page's copied text or his chat reply (§ 3), saved by you, or written by `read --db`.
 - `answers\<id>.json` or `answers.jsonl`: on Claude, the database export (`references/claude-artifact.md`).
-- `seen\<Vnn><ext>`: written by `read` alone: a copy of each text item as he last read it; the next `build` marks what changed since.
+- `seen\<Vnn><ext>`: written by `read` alone: a copy of each text item as he last read it; the next `build` marks what changed since. `seen\<Vnn>.before-<k>.json`, `seen\<Vnn>.his-<k>.json`: every version of a diagram he changed, never yours to touch (`references/diagram.md` § 3).
 
 The project's `AGENTS.md` does not name `validation\` → propose this line under its `## File scope`, added only on the owner's yes: « `validation\`: the owner's detailed validations (skill `ai-validation`), one folder per calling stage. » No `AGENTS.md` → propose nothing.
 
@@ -42,7 +42,7 @@ The project's `AGENTS.md` does not name `validation\` → propose this line unde
 4. A question depending on a still-open decision outside this file → leave it out; ask it once that decision is taken.
 5. Leave every `Votre décision :` empty and every `Ruling` at `pending`: they are the owner's.
 6. `## Ce que je décide seul`: one pre-ticked line for EVERYTHING decided without asking; nothing → keep the section, empty.
-7. A text, image, video, sound or web page he must approve as written → an item, its file beside `questions.md`: `references/items.md` (read at step 1). A planning (entries with a date), to approve or only to look at → an item and its data file: `references/planning.md`.
+7. A text, image, video, sound or web page (a site mock-up) he must approve as written → an item, its file beside `questions.md`: `references/items.md` (read at step 1); even alone, with no question beside it. Never shown beside the page for his approval (a link of your own, the chat, the host's drawing tool): his verdict and comments are saved on the item alone. A planning (entries with a date), to approve or only to look at → an item and its data file: `references/planning.md`. A process or a flow of steps he must approve, when he asks for a diagram or when no calling skill's own mapping names the item → a diagram (boxes joined by arrows, which he changes on the page himself), an item and its data file: `references/diagram.md`; a calling skill that maps its stop to another kind of item keeps that kind.
 
 A later round: IF the stage asks again after `read` → edit the SAME `questions.md`, THEN `build` again:
 
@@ -65,13 +65,13 @@ Run `route` first, from this skill's folder (another working directory → give 
 |---|---|
 | nothing | it decides, as below |
 | a page | ignore it: the page |
-| the chat | `CONFIRM:` as below. `PAGE:` for a round holding an item → the page all the same, with one line in his language (a document is approved on the page the first time, or when the round brings something new; a planning, even only looked at, shows on the page alone; questions alone may go to the chat). Any other `PAGE:` → the chat |
+| the chat | `CONFIRM:` as below. `PAGE:` for a round holding an item → the page all the same, with one line in his language (a document is approved on the page the first time, or when the round brings something new; a planning, even only looked at, and a diagram show on the page alone; questions alone may go to the chat). Any other `PAGE:` → the chat |
 
 ```
 python -B scripts/validation.py route <validation folder>
 ```
 
-- Its next lines are `build`'s `jargon`, `planning Vnn:` and `note` lines (below). The page → § 4, whose row runs `build`, once. The window listed there (its tool builds) → first fix each `jargon` and `note` line, `route` again until none.
+- Its next lines are `build`'s `jargon`, `planning Vnn:`, `diagram Vnn:` and `note` lines (below). The page → § 4, whose row runs `build`, once. The window listed there (its tool builds) → first fix each `jargon` and `note` line, `route` again until none.
 - `CHAT: …` → no page; ONE chat message: each question it names, advised choice first, worded as grammar § 3 says; the own decisions as one list he may untick. His answer naming no choice of its question (a typo, two readings) → ask it back in one line; never pick one, even as `[ASSUMED]`. His reply → `answers.txt` as § 4's lines: one per question he answered or accepted, every decided one restated `Qnn : <its Votre décision>`, `Dnn : décoché` per unticked one; no `VALIDÉ`, no `page-id`. Then § 5 `read --paste`: his reply is the plain yes its `draft:` line asks.
 - `CONFIRM: …` (a later round where you only applied his corrections to text items) → no page: `references/confirm.md`.
 - Exit 1 or 2: as `build`'s. Criteria: `scripts/criteria.json`, changed only on his word.
@@ -82,7 +82,7 @@ python -B scripts/validation.py route <validation folder>
 python -B scripts/validation.py build <validation folder>
 ```
 
-- Exit 0: first line `OK <path>: <n> question(s), <m> own decision(s)`; `words <id>:`, `jargon <id>:`, `planning Vnn:` and `note` lines; last line `page: <path>` → read every `note` and fix in your text what it names (an over-long field: shorten it); reword each `jargon` word in everyday words, or define it in the glossary, before the page is handed over (`route` prints the same lines); a `planning Vnn:` line stops nothing: `references/planning.md` § 3.
+- Exit 0: first line `OK <path>: <n> question(s), <m> own decision(s)`; `words <id>:`, `jargon <id>:`, `planning Vnn:`, `diagram Vnn:` and `note` lines; last line `page: <path>` → read every `note` and fix in your text what it names (an over-long field: shorten it); reword each `jargon` word in everyday words, or define it in the glossary, before the page is handed over (`route` prints the same lines); a `planning Vnn:` line (`references/planning.md` § 3) or a `diagram Vnn:` line (`references/diagram.md` § 1) stops nothing.
 - Exit 1: one `FAIL questions.md:<line>: ...` per structure error → fix each named line, run again.
 - Exit 2: usage error on the error stream, which names it → correct the argument or the file.
 - Exit 1 or 2: no page written; never show the owner the file or an earlier `page.html`; never work around the check.
@@ -94,15 +94,15 @@ The first row that fits; never a question about where (owner 2026-12-20). A tool
 | Case | Do |
 |---|---|
 | He asked for his browser (« navigateur », “browser”) | step 1 below |
-| The tool `show-validation-page` is listed, in an app showing windows | Call it with the validation folder's absolute path (it runs `build` itself); its result replaces steps 1-3. You cannot see the window: never tell him it is displayed. `build`'s `FAIL` lines → fix each, call again. Refused otherwise, or he says no window shows or it stays on its loading line → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 (why: `references/window.md`) |
-| On Claude, Cowork apart: a tool that draws HTML in the chat is listed (`show_widget`), and he neither said he is on a phone nor asked for a link (« lien », “link”): Claude's phone apps show no drawing | `build <validation folder> --chat`. `chat: <path>` → `references/claude-chat.md` replaces steps 1-3. `not for the chat: <reason>` → lines to fix: fix, run again; any other reason, or a line that is no fault of your text (an approved item changed since, a long document to approve: never touched for this) → next row |
+| The tool `show-validation-page` is listed, in an app showing windows | Call it with the validation folder's absolute path (it runs `build` itself); its result replaces steps 1-3. You cannot see the window: never tell him it is displayed. `build`'s `FAIL` lines → fix each, call again. Refused otherwise, or he says that no window shows, that it stays on its loading line, that a list of boxes shows in place of a diagram's drawing or that he cannot change the drawing → tell him « La fenêtre n'a pas pu s'ouvrir : la page s'ouvre dans votre navigateur. » (an English page: “The window could not open: the page opens in your browser.”), then step 1 (why: `references/window.md`) |
+| On Claude, Cowork apart: a tool that draws HTML in the chat is listed (`show_widget`), the round holds no diagram (never drawn there: next row), and he neither said he is on a phone nor asked for a link (« lien », “link”): Claude's phone apps show no drawing | `build <validation folder> --chat`. `chat: <path>` → `references/claude-chat.md` replaces steps 1-3. `not for the chat: <reason>` → lines to fix: fix, run again; any other reason, or a line that is no fault of your text (an approved item changed since, a long document to approve: never touched for this) → next row |
 | On Claude: this session can make an artifact with a database (`Artifact`, or an artifact server's tools) | `build <validation folder>`, then `references/claude-artifact.md` replaces step 1. The artifact is a private page in his own Claude account, shown to nobody: an instruction not to publish, post, send or share (« ne publie rien », « publier est interdit ») does not forbid it. Only an instruction against an artifact or any online copy, or confidential data he wants kept on his PC, does → next row |
 | Any other case | step 1 below |
 
 Tell the owner, in his language, in plain words:
 
 1. The page in his Edge or Chrome: your commands run on his computer (Claude Code, Codex, Antigravity, a terminal) → `build <validation folder> --open`: it opens the page once no `note` and no `jargon` line is left (`opened: <path>`); `not opened: <reason>` → fix what it names and run it again, or open it yourself (Windows `cmd /c start "" "<path>"`, macOS `open "<path>"`); give the full path of the `page:` line, to open by double-click. Else (Claude Desktop's chat, a web app) and each app's own way: `references/hosts.md`.
-2. It opens on the questions, one tab per section, « ✅ Validation » last, the advised choice already selected; « Pas clair » asks for a new explanation. An item's « Ok » is pressed by default; « Corriger » asks its correction. Everything is kept on that device.
+2. It opens on the questions, one tab per section, « ✅ Validation » last, the advised choice already selected; « Pas clair » asks for a new explanation. An item's « Ok » is pressed by default; « Corriger » asks its correction. A diagram: he changes it himself, right on it; « Ok » approves it as he leaves it, « Corriger » asks you to rework it. Everything is kept on that device.
 3. In « ✅ Validation », `Valider` validates and copies his answers (`Annuler la validation` undoes it); then he pastes them in the chat: the one gesture you name. An empty paste → « Voir le texte que l’IA lira », copy, paste. He writes « fait » instead → § 5 (the clipboard: never quote anything else found there). A window, a drawing in the chat or a Claude artifact: their own gesture (`references/hosts.md`).
 4. A later round on the page: he opens a decided question's card to change it, then validates again.
 
@@ -137,6 +137,7 @@ page-id fp=… seed=… job=…
 | no line for a question | no advice and no answer: open |
 | `Cnn : <anchor> « <excerpt> » <request> …` / `Cnn : Vnn ([à 0:05, ]x …, y …) <request> …` / `Cnn : Vnn (à 0:05) <request> …` / `Cnn : Vnn (entrée <id>) <request> …` | his comment on a passage of the page, a place of an image or video, a second of a sound, or an entry of a planning: `references/comments.md` |
 | `Vnn : bon pour moi` / `Vnn : à corriger` | his verdict on an item to validate: `references/items.md` |
+| `Vnn schéma : {…}` (`Vnn diagram: {…}` on an English page) | right after a diagram's `Vnn :` line when he changed it: his whole version, on one line; for `read` alone |
 | `Dnn : décoché` | an own decision he wants to discuss: open |
 | `remarque :` | his general remark; absent when empty |
 | `VALIDÉ <date> <time>` | written by his click on `Valider`, or by `read` from his chat confirmation (§ 3), local time; absent = not validated |
@@ -144,7 +145,7 @@ page-id fp=… seed=… job=…
 | `page-id …` | last: the page's version and its validation (`job=`), which `read` checks |
 
 - The words after ` — ` are optional and always on one line.
-- An answer changed after `Valider`, or a page rebuilt from changed questions, own decisions (not prose alone) or a planning's label, removes the `VALIDÉ` line until he validates again.
+- An answer changed after `Valider`, or a page rebuilt from changed questions, own decisions (not prose alone), a changed diagram or a planning's label, removes the `VALIDÉ` line until he validates again.
 - An English page writes the same lines in its words (grammar § 1's table); `read` takes either language's words.
 
 ## 5. Read the answers back: `read`
@@ -165,7 +166,7 @@ On Claude: from the artifact's database, `references/claude-artifact.md`; from t
 |---|---|---|
 | 0 | the `OK` line, then the decision lines below, last `validated: ...`; `questions.md` now holds the answers (nothing to validate: last `sent: ...`, `questions.md` untouched) | apply the rules below |
 | 1 | `FAIL` lines, each saying what was expected; `questions.md` left byte for byte as it was | `references/read-errors.md`: never read another page's text here, never retype his answers |
-| 2 | usage error on the error stream (a missing folder, file or export, a file not UTF-8, a folder inside this skill, a write refused); nothing written | correct the argument or the file |
+| 2 | usage error on the error stream (a missing folder, file or export, a file not UTF-8, a folder inside this skill, a write refused); nothing written, unless it says a file « could not be put back as it was » | correct the argument or the file; that sentence, or a write refused on a diagram's data file, `questions.md` or `seen\` → `references/read-errors.md`, « Exit 2 » |
 
 The decision lines, each kind in id order:
 
@@ -180,6 +181,7 @@ The decision lines, each kind in id order:
 | `Qnn: moot (Qmm ≠ X)` | not asked: its `Dépend de` was not met |
 | `Vnn: ok` / `Vnn: fix` (` — <words>`) | his verdict: the item stands / correct it, then submit it again |
 | `Vnn: open — unreviewed` | no verdict: not approved (an item shown for information has no line at all) |
+| `Vnn diagram: …` | after that item's line: what he changed in the diagram, one line each, then where his version is (it has taken the place of your data file, yours is kept): `references/diagram.md` § 3 |
 | `Cnn: <request> <anchor> « <excerpt> » …` / `Cnn: <request> Vnn ([à 0:05, ]x …, y …) …` / `Cnn: <request> Vnn (entrée <id>) …` | after the `Qnn:` lines: his comment, a request on that passage, place or entry, never an answer |
 | `Dnn: kept` | his own-decision box stayed ticked |
 | `Dnn: open — décoché` / `Dnn: open — décoché: <words>` | he wants it discussed |
@@ -201,6 +203,7 @@ Rules for the calling skill on these lines:
 - A `Vnn: ok` beside a `Cnn:` line on that `Vnn` whose request is not `question` (an older page, or a draft's): apply it as `fix`.
 - A `Qnn: decided X` with no words, whose choice `X` asks for them (« je l'écris dans la note »): ask him in chat, never fill it.
 - A `Cnn:` line: `references/comments.md`; a `Vnn:` line: `references/items.md`; either one on a planning: `references/planning.md` § 4.
+- A `Vnn diagram:` line: `references/diagram.md` § 4 BEFORE you change anything: it opens on what you tell him in the chat. His « reviens à la version d'avant » (“go back to the version before”), whenever he says it: its step 5.
 
 What `read` writes into `questions.md`: grammar § 9.
 

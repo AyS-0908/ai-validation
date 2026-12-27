@@ -1,6 +1,6 @@
 # On Claude: the page drawn inside the chat
 
-Read when `build --chat` printed `chat: <path>` (`SKILL.md` § 4). That drawing is THE page: no browser and no artifact as well (answers given in one copy are missing from the other). A planning: only with no image in it (else `not for the chat: …`, and its link by `SKILL.md` § 4's next rows), and by a published version of this skill whose page frame holds plannings.
+Read when `build --chat` printed `chat: <path>` (`SKILL.md` § 4). That drawing is THE page: no browser and no artifact as well (answers given in one copy are missing from the other). A planning: only with no image in it (else `not for the chat: …`, and its link by `SKILL.md` § 4's next rows), and by a published version of this skill whose page frame holds plannings. A diagram: never drawn here (`not for the chat: a diagram`); the page opens inside Claude all the same, its editor working, by `SKILL.md` § 4's next row.
 
 ## Show it
 

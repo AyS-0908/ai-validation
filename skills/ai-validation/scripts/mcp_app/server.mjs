@@ -34588,12 +34588,27 @@ async function findPython() {
 var quote = (s) => /[\s"]/.test(s) ? `"${s}"` : s;
 var said = (cmd) => cmd.map(quote).join(" ");
 var shellPath = (s) => /^[A-Za-z0-9_./:-]+$/.test(s) ? s : `"${s}"`;
-var MEDIA_RE = /(\s(src|srcdoc)=")([^"]*)"/g;
+var MEDIA_RE = /(<script type="text\/plain" id="dg-kit">)([\s\S]*?)<\/script>|(\s(src|srcdoc)=")([^"]*)"/g;
+var PIECE = 5e5;
+function pieces(text) {
+  const out = [];
+  for (let i = 0, end; i < text.length; i = end) {
+    end = Math.min(i + PIECE, text.length);
+    if (end < text.length && /[\ud800-\udbff]/.test(text[end - 1])) end--;
+    out.push(text.slice(i, end));
+  }
+  return out;
+}
 function strip(body, sum) {
   let mark = "aiv-part-" + sum.slice(0, 16);
   while (body.includes(mark)) mark += "-";
   const parts = [];
-  const markup = body.replace(MEDIA_RE, (all, pre, name, value) => {
+  const markup = body.replace(MEDIA_RE, (all, open2, kit, pre, name, value) => {
+    if (open2) {
+      const cutUp = pieces(kit);
+      parts.push(...cutUp);
+      return open2 + mark.repeat(cutUp.length) + "</script>";
+    }
     if (name === "src" && !value.startsWith("data:")) return all;
     parts.push(value);
     return pre + mark + '"';

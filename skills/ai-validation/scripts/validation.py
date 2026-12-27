@@ -40,7 +40,9 @@ import difflib
 import hashlib
 import html
 import html.parser
+import itertools
 import json
+import math
 import os
 import re
 import secrets
@@ -243,16 +245,37 @@ PLAN_LONG = 300
 PLAN_KEYS = ("type", "read_at", "labels", "statuses", "entries")
 PLAN_LABELS = ("group", "place")
 PLAN_ENTRY = ("title", "id", "date", "time", "group", "place", "status", "text", "images", "link")
-PLAN_FAULTS = 20  # the mistakes of one data file named in one run; the rest is counted
+PLAN_FAULTS = 20  # the mistakes of one data file (a planning, a diagram) named in one run; the rest is counted
 ONE_LINE_RE = re.compile("[^\\n\\r\\v\\f\\x85\\u2028\\u2029]*")
 PLAN_ID_RE = re.compile("[^()«»]{1,64}")
 PLAN_DATE_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 PLAN_TIME_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 PLAN_LINK_RE = re.compile(r"https?://\S.*")
+# A diagram (references/diagram.md): a .json data file too, told from a planning by its `type` (is_diagram()): boxes joined by
+# arrows. Their keys, their bounds (the page's script and `read` hold his version to the same ones), a box's size by its shape when
+# the file gives none, the count of boxes from which `build` says it is large, and the script that draws it, which the page carries
+DIAG_BOXES, DIAG_ARROWS, DIAG_TEXT, DIAG_ARROW_TEXT, DIAG_LARGE = 200, 400, 500, 100, 30
+DIAG_KEYS = ("type", "boxes", "arrows")
+DIAG_BOX = ("id", "text", "shape", "colour", "x", "y", "w", "h")
+DIAG_ARROW = ("from", "to", "text")
+DIAG_SHAPES = ("step", "choice", "end")
+DIAG_COLOURS = ("blue", "green", "amber", "red", "violet", "grey")
+DIAG_ID_RE = re.compile("[A-Za-z0-9_-]{1,32}")
+DIAG_PLACE, DIAG_SIDE = (-1000000, 1000000), (40, 800)  # of `x` and `y`, of `w` and `h`
+DIAG_NEW_RE = re.compile("~[A-Za-z0-9_-]{1,64}")  # the id of a box he drew, in the copied line: `read` gives it one of the file's
+BREAKS_RE = re.compile("[" + "".join(chr(n) for n in (10, 11, 12, 13, 0x85, 0x2028, 0x2029)) + "]+")  # what ONE_LINE_RE excludes
+UNSEEN = frozenset((chr(0x200B), chr(0x2060), chr(0xFEFF)))  # beside str.isspace()'s, what a diagram's text may hold and show nothing
+DIAG_SIZES = {"step": (220, 80), "choice": (220, 120), "end": (160, 70)}
+DIAG_FRAME = (1168, 420)  # the room a wide page gives a diagram at its own size: its frame less the editor's margins (page_template.html, entry.jsx)
+DIAG_APART, DIAG_SEEN, DIAG_CLEAR = 90, 8, 30  # between two columns or two rows of columns; how near a box an arrow counts as crossing it; the room it is then given
+DIAG_TYPE_RE = re.compile(rb'"type"\s*:\s*"diagram"')
+DIAG_KIT = os.path.join(HERE, "diagram_kit.js")
+DIAG_NOTES = 50  # the notes of a diagram `read` prints, each cut at DIAG_TEXT characters; the rest is counted
+DIAG_DIGITS = 400  # the longest number read in the copied line: JavaScript writes none of over 309 digits
 # the page itself: at most 16,000,000 bytes (a Claude artifact page's limit), weighed before page.html is written
 PAGE_BYTES = 16_000_000
 KINDS_TEXT = (f"a .md or .txt file, or a {IMAGE_TEXT} image, or a {VIDEO_TEXT} video, or a {SOUND_TEXT} sound, or a {WEB_TEXT} "
-              f"web page, or a {PLAN_KIND} planning")
+              f"web page, or a {PLAN_KIND} planning or diagram")
 # the files of a validation folder that `build` and `read` write: never an item's text (its fingerprint would move)
 CHAT_NAME = "page.chat.html"  # `build --chat`
 OWN_FILES = (FILE_NAME, ANSWERS_NAME, PAGE_NAME, JOB_NAME, CHAT_NAME)
@@ -885,7 +908,8 @@ def check_item(v, folder, fail, note):
     v['video'], the same for a video, v['sound'], the same for a sound (Pass 23), and v['page'], (its text, its bytes) for a
     web page (each None when it is not read: no folder given, a refused file, or a file of another kind). (planning) Fills
     v['info'] too: `Pour information` stands in the place of `Votre verdict`, a planning looked at only, which no verdict and
-    no `Empreinte` ever follows; and v['planning'], what read_planning() read of a data file."""
+    no `Empreinte` ever follows; and v['planning'], what read_planning() read of a data file, or v['diagram'], what
+    read_diagram() read of it."""
     vid = v["id"]
     voc = VOCAB[v.get("lang", "fr")]  # (English words, 2026-12-18) its labels and verdicts in the file's words only
     top, top_label, seen = -1, "", {}
@@ -916,7 +940,7 @@ def check_item(v, folder, fail, note):
     if "votre verdict" not in seen and "pour information" not in seen:
         fail(v["line"], f"{vid}: label « {voc.item_shown['votre verdict']} » is missing - expected labels: {voc.item_order}")
     v["seen"], v["text"], v["image"], v["video"], v["sound"], v["page"], v["file"] = seen, None, None, None, None, None, ""
-    v["was"], v["planning"] = None, None
+    v["was"], v["planning"], v["diagram"] = None, None, None
     info = seen.get("pour information")
     v["info"] = bool(info) and "votre verdict" not in seen
     if info:
@@ -945,7 +969,7 @@ def check_item(v, folder, fail, note):
     if not name:
         return bad(f"names no file - expected the name of a .md or .txt file, or of a {IMAGE_TEXT} image, or of a "
                    f"{VIDEO_TEXT} video, or of a {SOUND_TEXT} sound, or of a {WEB_TEXT} web page, or of a {PLAN_KIND} "
-                   f"planning, in the folder of {FILE_NAME}")
+                   f"planning or diagram, in the folder of {FILE_NAME}")
     if any(c in name for c in ("/", "\\", ":")) or name.startswith(".."):
         return bad(f"« {name} » is a path - expected a file name alone (no slash, backslash, `..` or drive): "
                    f"the file stands in the folder of {FILE_NAME}")
@@ -953,9 +977,13 @@ def check_item(v, folder, fail, note):
         return bad(f"names « {name} », a file that build or read writes - expected the text to validate in a file of "
                    f"its own (the page's fingerprint would move after every read)")
     ext = os.path.splitext(name)[1].lower()
-    if info and ext != PLAN_KIND:
+
+    def no_planning():  # `Pour information` on another kind of item
         fail(info["line"], f"{vid}: « {voc.item_shown['pour information']} » is written on « {name} », which is no planning - "
                            f"expected « {voc.item_shown['votre verdict']} », or a {PLAN_KIND} planning (references/planning.md)")
+
+    if info and ext != PLAN_KIND:
+        no_planning()
     if ext == ".svg":
         return bad(f"names « {name} », an SVG drawing - expected a {IMAGE_TEXT} image (an SVG can carry a script)")
     if ext in VIDEO_OTHER:
@@ -985,9 +1013,12 @@ def check_item(v, folder, fail, note):
     except OSError as ex:
         return bad(f"names « {name} », which cannot be read ({ex.strerror}) - expected a readable "
                    + ("image" if ext in IMAGE_KINDS else "video" if ext in VIDEO_KINDS else "sound" if ext in SOUND_KINDS
-                      else "web page" if ext in WEB_KINDS else "planning" if ext == PLAN_KIND else "text file"))
+                      else "web page" if ext in WEB_KINDS else "planning or diagram" if ext == PLAN_KIND else "text file"))
     if ext == PLAN_KIND:
-        return read_planning(v, folder, data, size, bad, lambda why: note(line, f"{vid}: « {name} »: {why}"))
+        drawn = is_diagram(data)
+        if info and drawn:  # a diagram is always to approve
+            no_planning()
+        return (read_diagram if drawn else read_planning)(v, folder, data, size, bad, lambda why: note(line, f"{vid}: « {name} »: {why}"))
     if ext in WEB_KINDS:
         # a web page (Pass 18): its own text in UTF-8, holding a tag only a web page holds; an image or a video under its
         # name said by what its bytes are
@@ -1068,9 +1099,58 @@ def check_item(v, folder, fail, note):
 
 
 def said_value(x):
-    """A value of a data file as a refusal quotes it: its JSON, one line, cut at 60 characters."""
-    s = json.dumps(x, ensure_ascii=False)
+    """A value of a data file as a refusal quotes it: its JSON, one line, cut at 60 characters; one nested too deep for json (how deep
+    moves from call to call: data_object() took it) is said in words."""
+    try:
+        s = json.dumps(x, ensure_ascii=False)
+    except RecursionError:
+        return "a value nested too deep to be shown"
     return s if len(s) <= 60 else s[:59] + "…"
+
+
+def blank(x):
+    """Whether an optional key of a planning is read as absent: null, "" or spaces."""
+    return x is None or isinstance(x, str) and not x.strip()
+
+
+def shows_nothing(x):
+    """Whether an optional key of a diagram is read as absent, a text of it is empty: null, or a text whose every character is a
+    space (str.isspace()) or one of UNSEEN. The page's script judges his texts by the same characters."""
+    return x is None or isinstance(x, str) and all(c.isspace() or c in UNSEEN for c in x)
+
+
+def first_of(whos):
+    """Who holds a mistake said once: « entry 2 (r1) and 3 other(s) »."""
+    return whos[0] + (f" and {len(whos) - 1} other(s)" if len(whos) > 1 else "")
+
+
+def data_object(v, data, size, bad, kind):
+    """The JSON object a data file holds (`kind`: planning, diagram) -> the object, or None, its mistake told by `bad(why)`."""
+    what, doc = f"names « {v['file']} »", f"references/{kind}.md"
+    if len(data) > PLAN_BYTES:
+        return bad(f"{what}, {size:,} bytes - expected a {kind} of at most 2 MB ({PLAN_BYTES:,} bytes)")
+    try:
+        top = json.loads(data.decode("utf-8-sig"))
+        json.dumps(top, ensure_ascii=False).encode("utf-8")
+    except UnicodeDecodeError as ex:
+        return bad(f"{what}, which is not UTF-8 (byte {ex.start}) - expected a data file in UTF-8")
+    except UnicodeEncodeError:
+        return bad(f"{what}, which holds half a character (a lone \\ud800-\\udfff code) - expected whole characters")
+    except (ValueError, RecursionError) as ex:
+        return bad(f"{what}, which is not JSON ({ex}) - expected one JSON object ({doc})")
+    if not isinstance(top, dict):
+        return bad(f"{what}, which is not one JSON object - expected the data file of {doc}")
+    return top
+
+
+def faults_told(v, faults, bad):
+    """Whether a data file holds mistakes: each one told by `bad(why)`, PLAN_FAULTS at most, then their count."""
+    what = f"names « {v['file']} »"
+    for why in faults[:PLAN_FAULTS]:
+        bad(f"{what}: {why}")
+    if len(faults) > PLAN_FAULTS:
+        bad(f"{what}: {len(faults) - PLAN_FAULTS} more mistake(s) of this file, not listed - fix those above, then run it again")
+    return bool(faults)
 
 
 def real_day(text):
@@ -1116,24 +1196,10 @@ def read_planning(v, folder, data, size, bad, note):
     images; "info", the `planning Vnn:` lines (those of the images first: "missed" of them); "hash", its share of the
     item's fingerprint, `read_at` and the unknown keys left out."""
     vid, t = v["id"], PAGE_TEXT[v.get("lang", "fr")]
-    what = f"names « {v['file']} »"
-    if len(data) > PLAN_BYTES:
-        return bad(f"{what}, {size:,} bytes - expected a planning of at most 2 MB ({PLAN_BYTES:,} bytes)")
-    try:
-        top = json.loads(data.decode("utf-8-sig"))
-        json.dumps(top, ensure_ascii=False).encode("utf-8")
-    except UnicodeDecodeError as ex:
-        return bad(f"{what}, which is not UTF-8 (byte {ex.start}) - expected a data file in UTF-8")
-    except UnicodeEncodeError:
-        return bad(f"{what}, which holds half a character (a lone \\ud800-\\udfff code) - expected whole characters")
-    except (ValueError, RecursionError) as ex:
-        return bad(f"{what}, which is not JSON ({ex}) - expected one JSON object (references/planning.md)")
-    if not isinstance(top, dict):
-        return bad(f"{what}, which is not one JSON object - expected the data file of references/planning.md")
+    top = data_object(v, data, size, bad, "planning")
+    if top is None:
+        return None
     faults, notes = [], []
-
-    def blank(x):
-        return x is None or isinstance(x, str) and not x.strip()
 
     def line_in(at, k, x, most):
         """A one-line text of a key, or "" and its mistake named."""
@@ -1145,11 +1211,11 @@ def read_planning(v, folder, data, size, bad, note):
             return x
         return ""
 
-    for k, want in (("type", '"planning"'), ("read_at", "when its source was read: a real `YYYY-MM-DD HH:MM`"), ("entries", "an array of entries")):
+    for k, want in (("type", '"planning" or "diagram"'), ("read_at", "when its source was read: a real `YYYY-MM-DD HH:MM`"), ("entries", "an array of entries")):
         if k not in top:
             faults.append(f"`{k}` is missing - expected {want}")
     if "type" in top and top["type"] != "planning":
-        faults.append(f"`type` holds {said_value(top['type'])} - expected \"planning\"")
+        faults.append(f"`type` holds {said_value(top['type'])} - expected \"planning\" or \"diagram\"")
     read_at = top.get("read_at")
     day, _, clock = read_at.partition(" ") if isinstance(read_at, str) else ("", "", "")
     if "read_at" in top and not (real_day(day) and PLAN_TIME_RE.fullmatch(clock)):
@@ -1219,19 +1285,11 @@ def read_planning(v, folder, data, size, bad, note):
                 e["images"].append({"name": name, "kind": None, "data": None, "why": "", "out": False})
         out.append(e)
         canon.append({**given, "id": eid})
-    if faults:
-        for why in faults[:PLAN_FAULTS]:
-            bad(f"{what}: {why}")
-        if len(faults) > PLAN_FAULTS:
-            bad(f"{what}: {len(faults) - PLAN_FAULTS} more mistake(s) of this file, not listed - fix those above, then run it again")
+    if faults_told(v, faults, bad):
         return None
-
-    def first(whos):
-        return whos[0] + (f" and {len(whos) - 1} other(s)" if len(whos) > 1 else "")
-
     for at, held, known in (("", top, PLAN_KEYS), ("`labels`: ", groups["labels"] or {}, PLAN_LABELS)):
         notes += [f"{at}`{said_value(k)[1:-1]}` is a key the format does not know: ignored" for k in held if k not in known]
-    notes += [f"{first(whos)}: `{said_value(k)[1:-1]}` is a key the format does not know: ignored" for k, whos in unknown.items()]
+    notes += [f"{first_of(whos)}: `{said_value(k)[1:-1]}` is a key the format does not know: ignored" for k, whos in unknown.items()]
     using = {}  # each status used -> its entries, by its first one in the file
     for e in out:
         if e["status"]:
@@ -1239,7 +1297,7 @@ def read_planning(v, folder, data, size, bad, note):
     listed = groups["statuses"] or {}
     notes += [f"status {said_value(s)} of `statuses` is used by no entry" for s in listed if s not in using]
     if groups["statuses"] is not None:
-        notes += [f"status {said_value(s)} ({first(whos)}) is not in `statuses`: a colour is given to it" for s, whos in using.items() if s not in listed]
+        notes += [f"status {said_value(s)} ({first_of(whos)}) is not in `statuses`: a colour is given to it" for s, whos in using.items() if s not in listed]
     for why in notes:
         note(why)
     bare = [s for s in using if s not in listed]
@@ -1270,6 +1328,835 @@ def read_planning(v, folder, data, size, bad, note):
         "info": info, "missed": missed,
         "hash": hashlib.sha256(json.dumps([shape, images], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()}
     return None
+
+
+def is_diagram(data):
+    """Whether the bytes of a .json data file are a diagram's: its `type` says so. A file that is not one JSON object is told by the
+    words `"type": "diagram"` in it, so that its mistake is said of the right kind; any other file is judged as a planning."""
+    try:
+        top = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        top = None
+    return top.get("type") == "diagram" if isinstance(top, dict) else bool(DIAG_TYPE_RE.search(data))
+
+
+def diagram_words(x):
+    """A text of a diagram as the page keeps it: NFC, its line ends LF, no NUL (D07: no browser keeps one)."""
+    return unicodedata.normalize("NFC", LINE_RE.sub("\n", x.replace("\x00", ""))) if isinstance(x, str) else x
+
+
+def read_diagram(v, folder, data, size, bad, note):
+    """The data file of a diagram (references/diagram.md), judged whole: `bad(why)` for each mistake, `note(why)` for what is ignored,
+    as read_planning(). A correct file fills v['diagram']: "boxes" and "arrows", in the file's order, every key given (each absent one
+    its default, "" for a text or a colour; a text in NFC, its line ends LF); "placed", whether the file gives the positions
+    (else diagram_layout()'s); "info", the `diagram Vnn:` line; "hash", its share of the item's fingerprint; "drawing", its share of
+    the one his « à corriger » stands on (fingerprint()). v['held']: the file's bytes, those `read` keeps before it replaces them."""
+    v["held"] = data
+    top = data_object(v, data, size, bad, "diagram")
+    if top is None:
+        return None
+    faults, unknown = [], {(0, k): [] for k in top if k not in DIAG_KEYS}  # (0 the file, 1 a box, 2 an arrow; the key) -> who holds it
+
+    def one_of(who, raw, k, allowed, absent):
+        if shows_nothing(raw.get(k)):
+            return absent
+        if raw[k] not in allowed:
+            faults.append(f"{who}: `{k}` holds {said_value(raw[k])} - expected one of {', '.join(allowed)}")
+            return absent
+        return raw[k]
+
+    def whole(who, raw, k, low, high, absent):
+        if shows_nothing(raw.get(k)):
+            return absent
+        if type(raw[k]) is not int or not low <= raw[k] <= high:
+            faults.append(f"{who}: `{k}` holds {said_value(raw[k])} - expected a whole number, {low} to {high}")
+            return absent
+        return raw[k]
+
+    def objects(k, given):
+        """Each object of an array -> (its rank, how a refusal names it, itself); a value that is none: named, passed over."""
+        for rank, raw in enumerate(given, 1):
+            if isinstance(raw, dict):
+                yield rank, f"{k} {rank}", raw
+            else:
+                faults.append(f"{k} {rank}: holds {said_value(raw)} - expected one object")
+
+    given = top.get("boxes")
+    listed = isinstance(given, list)
+    if "boxes" not in top:
+        faults.append(f"`boxes` is missing - expected an array of 1 to {DIAG_BOXES} boxes")
+    elif not listed:
+        faults.append(f"`boxes` holds {said_value(given)} - expected an array of 1 to {DIAG_BOXES} boxes")
+    elif not 1 <= len(given) <= DIAG_BOXES:
+        faults.append(f"`boxes` holds {len(given)} boxes - expected 1 to {DIAG_BOXES}")
+    boxes, ids, some = [], {}, 0
+    for rank, who, raw in objects("box", given if listed else []):
+        bid, said = raw.get("id"), diagram_words(raw.get("text"))
+        want = "1 to 32 characters among A-Z, a-z, 0-9, _ and -"
+        if "id" not in raw:
+            faults.append(f"{who}: `id` is missing - expected {want}")
+        elif not isinstance(bid, str) or not DIAG_ID_RE.fullmatch(bid):
+            faults.append(f"{who}: `id` holds {said_value(bid)} - expected {want}")
+        else:
+            who += f" ({bid})"
+            if bid in ids:
+                faults.append(f"{who}: `id` is already used by box {ids[bid]} - expected one id per box")
+        if isinstance(bid, str):
+            ids.setdefault(bid, rank)
+        if "text" not in raw:
+            faults.append(f"{who}: `text` is missing - expected the words of the box")
+        elif not isinstance(said, str) or shows_nothing(said):
+            faults.append(f"{who}: `text` holds {said_value(raw['text'])} - expected the words of the box, 1 to {DIAG_TEXT} characters")
+        elif len(said) > DIAG_TEXT:
+            faults.append(f"{who}: `text` holds {len(said)} characters - expected at most {DIAG_TEXT}")
+        for k in raw:
+            if k not in DIAG_BOX:
+                unknown.setdefault((1, k), []).append(who)
+        shape = one_of(who, raw, "shape", DIAG_SHAPES, DIAG_SHAPES[0])
+        b = {"id": bid, "text": said, "shape": shape, "colour": one_of(who, raw, "colour", DIAG_COLOURS, "")}
+        b.update((k, whole(who, raw, k, *DIAG_PLACE, None)) for k in ("x", "y"))
+        b.update((k, whole(who, raw, k, *DIAG_SIDE, absent)) for k, absent in zip(("w", "h"), DIAG_SIZES[shape]))
+        some += sum(not shows_nothing(raw.get(k)) for k in ("x", "y"))
+        boxes.append(b)
+    given = [] if shows_nothing(top.get("arrows")) else top["arrows"]
+    if not isinstance(given, list):
+        faults.append(f"`arrows` holds {said_value(given)} - expected an array of at most {DIAG_ARROWS} arrows")
+        given = []
+    elif len(given) > DIAG_ARROWS:
+        faults.append(f"`arrows` holds {len(given)} arrows - expected at most {DIAG_ARROWS}")
+    arrows, pairs = [], {}
+    for rank, who, raw in objects("arrow", given):
+        ends = []
+        for k in ("from", "to"):
+            if k not in raw:
+                faults.append(f"{who}: `{k}` is missing - expected the id of a box of this file")
+            elif not isinstance(raw[k], str) or listed and raw[k] not in ids:  # no `boxes` at all is said once
+                faults.append(f"{who}: `{k}` holds {said_value(raw[k])} - expected the id of a box of this file")
+            else:
+                ends.append(raw[k])
+        if len(ends) == 2:
+            who += f" ({ends[0]} → {ends[1]})"
+            if ends[0] == ends[1]:
+                faults.append(f"{who}: `to` is the box the arrow leaves - expected another box")
+            elif tuple(ends) in pairs:
+                faults.append(f"{who}: `from` and `to` are already those of arrow {pairs[tuple(ends)]} - expected one arrow at most from "
+                              f"one box to another")
+            pairs.setdefault(tuple(ends), rank)
+        said = diagram_words(raw.get("text"))
+        said = "" if shows_nothing(said) else said
+        if not isinstance(said, str) or not ONE_LINE_RE.fullmatch(said):
+            faults.append(f"{who}: `text` holds {said_value(raw['text'])} - expected a text on one line")
+        elif len(said) > DIAG_ARROW_TEXT:
+            faults.append(f"{who}: `text` holds {len(said)} characters - expected at most {DIAG_ARROW_TEXT}")
+        for k in raw:
+            if k not in DIAG_ARROW:
+                unknown.setdefault((2, k), []).append(who)
+        arrows.append({"from": raw.get("from"), "to": raw.get("to"), "text": said})
+    if faults_told(v, faults, bad):
+        return None
+    for (_, k), whos in unknown.items():
+        note((f"{first_of(whos)}: " if whos else "") + f"`{said_value(k)[1:-1]}` is a key the format does not know: ignored")
+    placed = some == 2 * len(boxes)
+    if not placed:
+        if some:
+            note("`x` and `y` are not written on every box: those written are not used, the boxes are laid out by their arrows - expected "
+                 "both on every box, or on none")
+        spots = diagram_layout(boxes, arrows)
+        for b in boxes:
+            b["x"], b["y"] = spots[b["id"]]
+    v["diagram"] = {
+        "boxes": boxes, "arrows": arrows, "placed": placed, "hash": diagram_hash(boxes, arrows), "drawing": diagram_drawing_hash(boxes, arrows),
+        "info": [f"diagram {v['id']}: {len(boxes)} boxes (a large diagram)"] if len(boxes) > DIAG_LARGE else []}
+    return None
+
+
+def diagram_layout(boxes, arrows):
+    """Where the boxes of a diagram go when its file gives no positions -> {id: (x, y)}. From left to right, by the arrows: walked
+    from each box in the file's order, an arrow that comes back on the way already walked left out; a box stands one column after the
+    farthest box that leads to it. In a column, the boxes in the file's order, the shorter columns in the middle of the longest one.
+    Every place is as wide as the widest box and as tall as the tallest one, 220 by 120 at least, the box in its middle: whatever the
+    sizes the file gives, no box stands on another. Three things more (owner 2026-12-27), several tries compared (one row, and the
+    numbers of rows around the one that would show 7 tenths of the diagram's size in the page's frame, DIAG_FRAME), the best kept
+    (`worth`), the fewer rows and the boxes left where they stand when as good:
+    - columns too many to be read in the frame go on as a second row of columns under the first, from right to left, then a
+      third from left to right; a turn is put where the two columns it joins hold one box each, when two columns away at most;
+    - an arrow's text gets its room: the columns it joins stand farther apart (the rows of columns, when it joins two);
+    - an arrow drawn straight from centre to centre that would cross a third box: that box moves down or up, with the boxes of its
+      column in its way, until the arrow is DIAG_CLEAR away; never a box more than two places from where it stood, never for an
+      arrow drawn straight down, a bounded number of looks (`tries`). An arrow left across a box counts against the try."""
+    leaving = {b["id"]: [] for b in boxes}
+    for a in arrows:
+        leaving[a["from"]].append(a["to"])
+    onward, done, last_first = {}, {}, []
+
+    def walk(at):  # 200 boxes at most: never deep
+        done[at], onward[at] = False, []
+        for to in leaving[at]:
+            if to not in done:
+                walk(to)
+            if done[to]:  # else still on the way: the arrow comes back
+                onward[at].append(to)
+        done[at] = True
+        last_first.append(at)
+    for b in boxes:
+        if b["id"] not in done:
+            walk(b["id"])
+    column = dict.fromkeys(leaving, 0)
+    for at in reversed(last_first):
+        for to in onward[at]:
+            column[to] = max(column[to], column[at] + 1)
+    columns = {}
+    for b in boxes:
+        columns.setdefault(column[b["id"]], []).append(b)
+    cols = [columns[n] for n in sorted(columns)]
+    wide, tall = max(220, *(b["w"] for b in boxes)), max(120, *(b["h"] for b in boxes))
+    step, by_id = tall + 20, {b["id"]: b for b in boxes}
+    row = {b["id"]: n for one in cols for n, b in enumerate(one)}
+
+    def words(a, length):
+        """The room the text of an arrow of that length takes, as the editor writes it: (width, height); none: (0, 0)."""
+        if not a["text"]:
+            return 0, 0
+        line, long = max(154, int(0.7 * length)), 8 * len(a["text"])  # the editor's own line; 14 px letters, 8 px each
+        return min(long, line) + 10, 18 * -(-long // line) + 10
+
+    def shown(k):
+        """The share of its own size at which k rows of columns, as equal as can be, would show in the page's frame, 1 at most,
+        the room of the arrows' texts and the boxes moved left out: a first guess of the number of rows."""
+        base, more = divmod(len(cols), k)
+        sizes, at, high = [base + (n < more) for n in range(k)], 0, (k - 1) * DIAG_APART
+        for m in sizes:
+            high += max(len(one) for one in cols[at:at + m]) * step - 20
+            at += m
+        return min(1, DIAG_FRAME[0] / (sizes[0] * wide + (sizes[0] - 1) * DIAG_APART), DIAG_FRAME[1] / high)
+
+    def split(k, turn):
+        """The columns in k rows of columns -> how many each holds: as equal as can be, the longer rows first. With `turn`, each
+        turn is put, two columns away at most, where the column before it and the column after it hold one box each: the arrow
+        that goes straight down at a turn would cross the other boxes of those two columns."""
+        base, more = divmod(len(cols), k)
+        ends, at = [], 0
+        for n in range(k - 1):
+            at += base + (n < more)
+            low, top = (ends[-1] + 1 if ends else 1), len(cols) - (k - 1 - n)
+            ends.append(next((c for c in ((at, at - 1, at + 1, at - 2, at + 2) if turn else ())
+                              if low <= c <= top and len(cols[c - 1]) == len(cols[c]) == 1), min(max(at, low), top)))
+        return [b - a for a, b in zip([0] + ends, ends + [len(cols)])]
+
+
+    def laid(sizes, moving):
+        """The diagram in rows of columns of those sizes, the boxes moved out of the arrows' way or not
+        -> ({id: (x, y)}, how many arrows are still drawn across a box)."""
+        slot, band, at, s, way = {}, {}, 0, 0, 1
+        for n, m in enumerate(sizes):
+            for i, one in enumerate(cols[at:at + m]):
+                for b in one:
+                    slot[b["id"]], band[b["id"]] = s + way * i, n
+            s, way, at = s + way * (m - 1), -way, at + m
+        first = min(slot.values())  # a second row longer than the first goes on to the left of it
+        slot = {bid: s - first for bid, s in slot.items()}
+        gap, rise = [DIAG_APART] * max(slot.values()), [DIAG_APART] * len(sizes)
+        for a in arrows:
+            f, t = a["from"], a["to"]
+            if a["text"] and band[f] == band[t] and abs(slot[f] - slot[t]) == 1:
+                n = min(slot[f], slot[t])
+                gap[n] = max(gap[n], words(a, 0)[0] + 26)
+            elif a["text"] and slot[f] == slot[t] and abs(band[f] - band[t]) == 1:
+                n = max(band[f], band[t])
+                rise[n] = max(rise[n], words(a, 0)[1] + 40)
+        left = [40]
+        for more in gap:
+            left.append(left[-1] + wide + more)
+        push = dict.fromkeys(by_id, 0)
+
+        def spots():
+            at, base, out = 0, 40, {}
+            for n, m in enumerate(sizes):
+                part = cols[at:at + m]
+                most = max(len(one) for one in part)
+                rel = {b["id"]: (most - len(one)) * (step // 2) + row[b["id"]] * step + push[b["id"]] for one in part for b in one}
+                base += (rise[n] if n else 0) - min(rel.values())
+                for bid, y in rel.items():
+                    b = by_id[bid]
+                    out[bid] = (left[slot[bid]] + (wide - b["w"]) // 2, base + y + (tall - b["h"]) // 2)
+                base += max(rel.values()) + tall
+                at += m
+            return out
+
+        def across(a, b, at):
+            """The moves that take box b out of the way of arrow a: (down, up), both endless for an arrow drawn straight down or
+            up (a box of its column never leaves its way: the boxes of a column keep their order); None when it does not cross b."""
+            f, t = by_id[a["from"]], by_id[a["to"]]
+            (x1, y1), (x2, y2) = ((at[e["id"]][0] + e["w"] / 2, at[e["id"]][1] + e["h"] / 2) for e in (f, t))
+            more = words(a, math.hypot(x2 - x1, y2 - y1))[1] // 2
+            near, x, y = DIAG_SEEN + more, *at[b["id"]]
+            lo, hi = max(min(x1, x2), x - near), min(max(x1, x2), x + b["w"] + near)
+            if lo > hi or lo == hi and x1 != x2:
+                return None
+            ya, yb = (y1, y2) if x1 == x2 else (y1 + (y2 - y1) * (lo - x1) / (x2 - x1), y1 + (y2 - y1) * (hi - x1) / (x2 - x1))
+            if max(ya, yb) <= y - near or min(ya, yb) >= y + b["h"] + near:
+                return None
+            if x1 == x2:
+                return math.inf, math.inf
+            return math.ceil(max(ya, yb) + DIAG_CLEAR + more - y), math.ceil(y + b["h"] + DIAG_CLEAR + more - min(ya, yb))
+
+        def move(bid, by):
+            """Box `bid` by that many pixels down (up when negative), the boxes of its column kept a place apart."""
+            one = [b["id"] for b in cols[column[bid]]]
+            push[bid] += by
+            order = one[row[bid]:] if by > 0 else one[row[bid]::-1]
+            for before, after in zip(order, order[1:]):
+                short = step - ((row[after] - row[before]) * step + push[after] - push[before]) * (1 if by > 0 else -1)
+                if short <= 0:
+                    break
+                push[after] += short if by > 0 else -short
+
+        tries, moves, moved = 40000, 4 * len(boxes), moving  # the arrow and box pairs looked at, the moves made: each try its own
+        while moved and tries > 0 and moves > 0:
+            moved, at = False, spots()
+            for a in arrows:
+                for b in boxes:
+                    if b["id"] in (a["from"], a["to"]):
+                        continue
+                    tries -= 1
+                    hit = across(a, b, at)
+                    # the nearer way out first; never a box more than two places from where it stood
+                    by = next((by for by in sorted((hit[0], -hit[1]), key=abs) if abs(push[b["id"]] + by) <= 2 * step), 0) if hit and moves > 0 else 0
+                    if by:
+                        move(b["id"], by)
+                        moved, moves, at = True, moves - 1, spots()
+        at = spots()
+        return at, sum(1 for a in arrows if any(b["id"] not in (a["from"], a["to"]) and across(a, b, at) for b in boxes))
+
+    def worth(at, left_across):
+        """How good a try is: the tenths of its size at which the page's frame shows it (as the editor counts them), 7 at most
+        (larger is no easier to read), less 2 for an arrow left across a box, 4 for two or more; then the fewer such arrows.
+        Under a tenth the frame does not show it whole: such a try comes after every other, the larger of two first."""
+        xs, ys = ([p[n] + by_id[bid][side] * far for bid, p in at.items() for far in (0, 1)] for n, side in ((0, "w"), (1, "h")))
+        share = min(DIAG_FRAME[0] / (max(xs) - min(xs)), DIAG_FRAME[1] / (max(ys) - min(ys)))
+        return (min(7, int(share * 10 + 1e-9)) if share >= 0.1 else share - 9) - 2 * min(left_across, 2), -left_across
+
+    rows = next((k for k in range(1, len(cols) + 1) if shown(k) >= 0.7), None) or max(range(1, len(cols) + 1), key=lambda k: (shown(k), -k))
+    best, seen = None, set()
+    for k in sorted({1, rows - 1, rows, rows + 1} & set(range(1, len(cols) + 1))):  # fewer rows first: kept when as good
+        for turn in (False, True):
+            sizes = split(k, turn)
+            if tuple(sizes) in seen:
+                continue
+            seen.add(tuple(sizes))
+            for moving in (False, True):  # the boxes where they stand first: moved only when that is better
+                at, left_across = laid(sizes, moving)
+                if best is None or worth(at, left_across) > best[0]:
+                    best = worth(at, left_across), at
+                if best[0] == (7, 0):
+                    return best[1]
+    return best[1]
+
+
+def diagram_hash(boxes, arrows, sides=()):
+    """What his approval of a diagram stands on, one hash: its boxes (id, text, shape, colour) and its arrows (from, to, text),
+    whatever their order; never a place nor a size (moved, it is still the diagram he approved). `sides`: more keys of a box."""
+    def nfc(x):
+        return unicodedata.normalize("NFC", x)
+    return hashlib.sha256(json.dumps({"boxes": sorted([b["id"], nfc(b["text"]), b["shape"], b["colour"], *(b[k] for k in sides)] for b in boxes),
+                                      "arrows": sorted([a["from"], a["to"], nfc(a["text"])] for a in arrows)},
+                                     ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def diagram_drawing_hash(boxes, arrows):
+    """What his « à corriger » on a diagram stands on, one hash: diagram_hash()'s, and each box's place and size as the page draws it."""
+    return diagram_hash(boxes, arrows, ("x", "y", "w", "h"))
+
+
+# --- his version of a diagram, as `read` takes it (references/diagram.md §§ 3-4) -----------------
+DIAG_LINE_TEXT = ('`{"b": [[id, text, shape, x, y, w, h], …], "a": [[from, to, text], …], "l": <arrows with a loose end>, '
+                  '"t": [[text, x, y], …]}`')
+
+
+def diagram_line(raw):
+    """One line of a copied text, as it was pasted -> (Vnn, what stands after its colon) when it is the line that carries his version of
+    a diagram (`Vnn schéma : <json>`, `Vnn diagram: <json>`: either word in either file), else None. Its JSON is left as pasted: NFC
+    would join the `n` of an escaped line break to a combining accent after it."""
+    head, colon, said = raw.partition(":")
+    m = re.fullmatch(r"(V[0-9]+)\s+(\S+)\s*", unicodedata.normalize("NFC", head)) if colon else None
+    return (m.group(1), said.strip()) if m and m.group(2) in [voc.diagram for voc in VOCAB.values()] else None
+
+
+def drawn_by_him(said):
+    """The <json> of that line, judged alone, nothing of it taken on trust -> ({"boxes": [(id, text, shape, x, y, w, h)], "arrows":
+    [(from, to, text)], "loose": n, "notes": [text]}, "") or (None, what is wrong). The ids are the line's: no box twice, each end of an
+    arrow a box of the line; the numbers whole, of any size; the texts as the page keeps them (diagram_words())."""
+    wrong = f"the diagram line is not written as the page writes it - expected {DIAG_LINE_TEXT} on one line"
+
+    def no_number(x):
+        raise ValueError(x)
+
+    def number_in(x):  # the interpreter's own limit on digits moves with its version and its settings
+        return int(x) if len(x) <= DIAG_DIGITS else no_number(x)
+
+    def text(x):  # half a character has no UTF-8 form: no file could hold it
+        return isinstance(x, str) and not any(0xD800 <= ord(c) <= 0xDFFF for c in x)
+
+    def whole(x):
+        """A whole number, or a decimal one that is whole (JavaScript has one kind of number); None: anything else."""
+        return x if type(x) is int else int(x) if type(x) is float and x.is_integer() else None
+
+    try:
+        top = json.loads(said, parse_int=number_in, parse_constant=no_number)
+    except (ValueError, RecursionError):
+        return None, wrong
+    if not isinstance(top, dict) or sorted(top) != ["a", "b", "l", "t"] or not all(isinstance(top[k], list) for k in "abt"):
+        return None, wrong
+    got, ids = {"boxes": [], "arrows": [], "loose": top["l"], "notes": []}, {}
+    for n, row in enumerate(top["b"], 1):
+        fits = isinstance(row, list) and len(row) == 7 and isinstance(row[0], str) and row[2] in DIAG_SHAPES
+        sides = [whole(x) for x in row[3:]] if fits else [None]
+        if not fits or not (DIAG_ID_RE.fullmatch(row[0]) or DIAG_NEW_RE.fullmatch(row[0])) or None in sides or not isinstance(row[1], str):
+            return None, f"box {n} of his diagram holds {said_value(row)} - expected [id, text, shape, x, y, w, h], its numbers whole"
+        if not text(row[1]):
+            return None, f"box {n} of his diagram holds half a character (a lone \\ud800-\\udfff code) - expected whole characters"
+        if row[0] in ids:
+            return None, f"box {n} of his diagram has the id of box {ids[row[0]]} ({row[0]}) - expected one id per box"
+        ids[row[0]] = n
+        got["boxes"].append((row[0], diagram_words(row[1]), row[2], *sides))
+    for n, row in enumerate(top["a"], 1):
+        if not isinstance(row, list) or len(row) != 3 or not all(text(x) for x in row) or row[0] not in ids or row[1] not in ids:
+            return None, f"arrow {n} of his diagram holds {said_value(row)} - expected [from, to, text], from and to the ids of two boxes of the line"
+        got["arrows"].append((row[0], row[1], diagram_words(row[2])))
+    if type(top["l"]) is not int or not 0 <= top["l"] <= DIAG_ARROWS:
+        return None, f"`l` holds {said_value(top['l'])} - expected how many arrows have a loose end, 0 to {DIAG_ARROWS}"
+    for n, row in enumerate(top["t"], 1):
+        if not isinstance(row, list) or len(row) != 3 or not text(row[0]) or None in (whole(row[1]), whole(row[2])):
+            return None, f"note {n} of his diagram holds {said_value(row)} - expected [text, x, y]"
+        got["notes"].append(diagram_words(row[0]))
+    return got, ""
+
+
+def his_version(said, was, free, drawn=()):
+    """His diagram (drawn_by_him()) as the data file will hold it: whatever the editor let him do, a file `build` takes. A box with no
+    text goes, with its arrows; a text past its limit is cut at it; an arrow's text on one line; an arrow from a box to itself goes; of
+    two arrows from one box to another the first stays, with its text or else the second's; a place or a size goes to its nearest bound.
+    A box keeps the colour the diagram `was` gives it. One he drew gets the next id of `free`, but when it is one of `drawn`, the boxes
+    he had drawn on that same page before: found by its words and its place, else by its words, else by its place, it keeps its id. ->
+    (boxes, arrows, one phrase per thing brought back to a limit)"""
+    def within(x, bounds):
+        return min(max(x, bounds[0]), bounds[1])
+    colours = {b["id"]: b["colour"] for b in was["boxes"]}
+    kept, gone, long = [], set(), []
+    for bid, text, shape, x, y, w, h in said["boxes"]:
+        if shows_nothing(text[:DIAG_TEXT]):
+            gone.add(bid)
+            continue
+        if len(text) > DIAG_TEXT:
+            long.append(bid)
+        kept.append({"id": bid, "text": text[:DIAG_TEXT], "shape": shape, "colour": colours.get(bid, ""),
+                     "x": within(x, DIAG_PLACE), "y": within(y, DIAG_PLACE), "w": within(w, DIAG_SIDE), "h": within(h, DIAG_SIDE)})
+    ids, left = {b["id"]: b["id"] for b in kept if not b["id"].startswith("~")}, list(drawn)
+    for alike in (("text", "shape", "x", "y"), ("text", "shape"), ("x", "y")):
+        for b in kept:
+            same = next((d for d in left if all(d[k] == b[k] for k in alike)), None) if b["id"] not in ids else None
+            if same:
+                ids[b["id"]] = same["id"]
+                left.remove(same)
+    for b in kept:
+        if b["id"] not in ids:
+            ids[b["id"]] = next(free, "")
+    boxes = [dict(b, id=ids[b["id"]]) for b in kept]
+    arrows, twice, loops = {}, {}, 0  # (from, to) -> its text, whole
+    for start, end, text in said["arrows"]:
+        if start in gone or end in gone:
+            continue
+        if start == end:
+            loops += 1
+            continue
+        pair, text = (ids[start], ids[end]), BREAKS_RE.sub(" ", text)
+        text = "" if shows_nothing(text[:DIAG_ARROW_TEXT]) else text
+        if pair in arrows:
+            twice[pair] = True
+        arrows[pair] = arrows.get(pair) or text
+    told = ([f"{len(gone)} box(es) with no text, left out"] if gone else []) + [f"box {ids[x]} text cut at {DIAG_TEXT} characters" for x in long] + [
+        f"arrow {a} → {b} text cut at {DIAG_ARROW_TEXT} characters" for (a, b), text in arrows.items() if len(text) > DIAG_ARROW_TEXT] + (
+        [f"{loops} arrow(s) from a box to itself, left out"] if loops else []) + [f"arrow {a} → {b} drawn twice, one kept" for a, b in twice]
+    return boxes, [{"from": a, "to": b, "text": text[:DIAG_ARROW_TEXT]} for (a, b), text in arrows.items()], told
+
+
+def in_guillemets(text):
+    """A text of a diagram as `read` prints it: `« … »`, on one line, its own guillemets written `"`."""
+    text = BREAKS_RE.sub(" ", text).replace("«", '"').replace("»", '"')
+    return f"« {text} »" if text else "« »"
+
+
+def diagram_changes(was, now):
+    """What differs in the content of two diagrams, one phrase each: the boxes whose text, then whose shape changed, those added, removed;
+    the arrows removed, added, those whose text changed. Nothing for a place, a size nor an order: [] when diagram_hash() is the same."""
+    old, new = ({b["id"]: b for b in d["boxes"]} for d in (was, now))
+    gone, come = ({(a["from"], a["to"]): a["text"] for a in d["arrows"]} for d in (was, now))
+    both = [(b, new[x]) for x, b in old.items() if x in new]
+
+    def tail(text):
+        return " " + in_guillemets(text) if text else ""
+    return ([f"box {b['id']} text {in_guillemets(b['text'])} → {in_guillemets(n['text'])}" for b, n in both if b["text"] != n["text"]]
+            + [f"box {b['id']} shape {b['shape']} → {n['shape']}" for b, n in both if b["shape"] != n["shape"]]
+            + [f"box added {x} {in_guillemets(b['text'])} ({b['shape']})" for x, b in new.items() if x not in old]
+            + [f"box removed {x} {in_guillemets(b['text'])}" for x, b in old.items() if x not in new]
+            + [f"arrow removed {a} → {b}{tail(text)}" for (a, b), text in gone.items() if (a, b) not in come]
+            + [f"arrow added {a} → {b}{tail(text)}" for (a, b), text in come.items() if (a, b) not in gone]
+            + [f"arrow {a} → {b} text {in_guillemets(text)} → {in_guillemets(come[a, b])}" for (a, b), text in gone.items()
+               if come.get((a, b), text) != text])
+
+
+def diagram_bytes(his):
+    """The data file of a diagram as `read` writes it: `type`, the boxes in his order, then the arrows; no key at its default."""
+    boxes = [{k: b[k] for k in DIAG_BOX if not (k == "shape" and b[k] == DIAG_SHAPES[0] or k == "colour" and not b[k])} for b in his["boxes"]]
+    arrows = [{k: a[k] for k in DIAG_ARROW if k != "text" or a[k]} for a in his["arrows"]]
+    return (json.dumps({"type": "diagram", "boxes": boxes, "arrows": arrows}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def write_diagram(path, his):
+    """His version in the place of the data file (owner S2), whole or not at all; save_his_version() alone calls it, both versions kept."""
+    write_file(path, diagram_bytes(his))
+
+
+def copy_name(vid, what, k):
+    """The path, from the folder, of a copy of a diagram kept in seen\\: `before`, the data file as his k-th version replaced it; `his`,
+    that version, byte for byte as the data file got it."""
+    return os.path.join(SEEN_DIR, f"{vid}.{what}-{k}.json")
+
+
+def copies_of(base, vid):
+    """The numbers of the copies of a diagram in seen\\ -> {"before": [k, …], "his": [k, …]}, the last one first."""
+    folder, found = os.path.join(base, SEEN_DIR), {"before": [], "his": []}
+    try:
+        names = os.listdir(folder) if os.path.isdir(folder) else []
+    except OSError as ex:
+        raise UsageError(f"cannot read {folder}: {ex.strerror} - nothing written") from ex
+    for m in (re.fullmatch(re.escape(vid) + r"\.(before|his)-([1-9][0-9]*)\.json", x) for x in names):
+        if m:
+            found[m.group(1)].append(int(m.group(2)))
+    return {what: sorted(ks, reverse=True) for what, ks in found.items()}
+
+
+def copy_bytes(base, vid, what, k):
+    """The bytes of that copy, or None: gone, unreadable, no file."""
+    try:
+        with open(os.path.join(base, copy_name(vid, what, k)), "rb") as f:
+            return f.read(PLAN_BYTES + 1)
+    except OSError:
+        return None
+
+
+def ids_kept(base, vid):
+    """The ids of every box the copies of a diagram hold: one of them is never given to another box. A copy that is no JSON: none."""
+    ids = set()
+    for what, ks in copies_of(base, vid).items():
+        for k in ks:
+            try:
+                top = json.loads((copy_bytes(base, vid, what, k) or b"").decode("utf-8-sig"))
+            except (ValueError, RecursionError):
+                continue
+            boxes = top.get("boxes") if isinstance(top, dict) else None
+            ids.update(b["id"] for b in (boxes if isinstance(boxes, list) else []) if isinstance(b, dict) and isinstance(b.get("id"), str))
+    return ids
+
+
+def diagram_from(v, base, data, kept=False):
+    """An item as it is with these bytes as its data file -> the item, its diagram and its two fingerprints theirs; or what is wrong.
+    `kept`: a data file `build` took once, kept in seen\\: as there, what it only notes is no fault. Bytes whose `type` says no diagram
+    (a kept copy changed by hand) are none: read_diagram() leaves that to whoever calls it."""
+    one, faults = dict(v, diagram=None), []
+    if not is_diagram(data):
+        return None, "no diagram"
+    read_diagram(one, base, data, len(data), faults.append, (lambda why: None) if kept else faults.append)
+    if one["diagram"] is None or faults:
+        return None, faults[0] if faults else "no diagram"
+    one["fp"], one["fix_fp"] = fingerprint(None, one), fingerprint(None, one, drawing=True)
+    return one, ""
+
+
+def as_read_before(v, said):
+    """His diagram as a data file that already holds it would: each box he drew has the id of a box of the file his line does not name, in
+    their order. -> (boxes, arrows)"""
+    named = {b[0] for b in said["boxes"]}
+    return his_version(said, v["diagram"], iter([b["id"] for b in v["diagram"]["boxes"] if b["id"] not in named]))[:2]
+
+
+def diagram_read_before(v, said):
+    """Whether the data file already holds the content his line gives: his text was read before."""
+    return diagram_hash(*as_read_before(v, said)) == v["diagram"]["hash"]
+
+
+def diagram_in_file(v, said):
+    """Whether the data file is, byte for byte, what his line gives, places and sizes included: nothing of it is left to write."""
+    return diagram_bytes(dict(zip(("boxes", "arrows"), as_read_before(v, said)))) == v["held"]
+
+
+def items_before(base, v):
+    """An item as each data file kept in seen\\ before his version replaced it gives it, the last one first -> (its number, the item); one
+    that is no diagram any more is passed over."""
+    for k in copies_of(base, v["id"])["before"]:
+        one = diagram_from(v, base, copy_bytes(base, v["id"], "before", k) or b"", kept=True)[0]
+        if one:
+            yield k, one
+
+
+def his_last(base, v):
+    """The number of the last version of his that `read` took, while the data file is, byte for byte, that version; else 0."""
+    kept = copies_of(base, v["id"])
+    k = max(kept["before"] + kept["his"], default=0)
+    return k if k and copy_bytes(base, v["id"], "his", k) == v["held"] else 0
+
+
+def diagram_again(base, v, shown):
+    """(plan 2026-12-26-ai-validation-diagram, « Rulings ») He came back to a page he had answered, still open, and changed the diagram
+    again -> the item as that page shows it, or None. `shown`: the item's fingerprint in the text's `page-id`. Only while the data file is,
+    byte for byte, the version his last text left (the copy `his` of the last number) and that text answered the diagram the page shows
+    (the copy `before` of that same number): never a file the calling AI reworked, or put back by hand, nor another page's text."""
+    k = his_last(base, v)
+    one = diagram_from(v, base, copy_bytes(base, v["id"], "before", k) or b"", kept=True)[0] if k else None
+    return one if one and one["fp"] == shown else None
+
+
+def put_back_by_him(doc, got, base, shown):
+    """(final audit 2026-12-27, A1) He came back to a page he had answered, still open, and put a diagram back as that page shows it: his
+    text holds no line for it, while the data file is still the last version of his that `read` took -> one phrase for each, as
+    version_gaps(). `shown`: the fingerprints of the text's `page-id`. The page built since shows that version: its text is no such one;
+    nor is a text after boxes moved alone, the content he approves being the same."""
+    told = []
+    for v in (v for v in doc["items"] if v["diagram"] and v["id"] not in got["g"] and shown.get(v["id"]) != v["fp"]):
+        k = next((k for k, one in items_before(base, v) if one["fp"] == shown.get(v["id"])), 0) if his_last(base, v) else 0
+        if k:
+            told.append(f"{v['id']}: he put the diagram back as that page showed it (this text holds no line for it), but {v['file']} still holds "
+                        f"his changed version, read before - ask him which one he keeps (that page's: copy {copy_name(v['id'], 'before', k)} over "
+                        f"{v['file']}), then build the page again and ask him again")
+    return told
+
+
+def text_again(text, doc, versions, base):
+    """Whether a text brings a diagram he changed again on a page already read (diagram_again()): read() itself judges such a text whole."""
+    items = {v["id"]: v for v in doc["items"] if v["diagram"]}
+    for vid, json_text in filter(None, map(diagram_line, LINE_RE.split(text))):
+        said = drawn_by_him(json_text)[0] if vid in items else None
+        if said and not diagram_in_file(items[vid], said) and diagram_again(base, items[vid], versions.get(vid)):
+            return True
+    return False
+
+
+def diagram_guard(text, doc, versions, where, path):
+    """(owner S2) His version is taken only for the diagram he was shown: the text's `page-id` names the one the file holds now
+    (`versions`: {Vnn: fingerprint}, None for a text naming none, refused elsewhere), or the file already holds his version (read before),
+    or it holds the one he gave on that same page before (diagram_again()). `where`: the text's name in the refusal. -> [] or the lines of the refusal. A line that is not written as the page writes it, or on
+    no diagram, is read_answers()'s to refuse."""
+    items, held = {v["id"]: v for v in doc["items"] if v["diagram"]}, []
+    for n, raw in enumerate(LINE_RE.split(text) if versions is not None else [], 1):
+        vid, json_text = diagram_line(raw) or (None, "")
+        said = drawn_by_him(json_text)[0] if vid in items and versions.get(vid) != items[vid]["fp"] else None
+        if said and not diagram_read_before(items[vid], said) and not diagram_again(os.path.dirname(path), items[vid], versions.get(vid)):
+            held.append((n, vid, items[vid]["file"]))
+    if not held:
+        return []
+    return [f"FAIL {where}:{n}: {vid}: the diagram changed since that page was built: {file} is not the one he changed - his version is not "
+            f"taken, {file} is unchanged" for n, vid, file in held] + [
+        f"FAIL: {len(held)} diagram(s) of another version of the page - {path} is unchanged; build the page again, tell him in the chat what "
+        f"he had changed on the earlier one (his line stays in the text), then read the text the new page copies"]
+
+
+def beside_diagram(said):
+    """What his line (drawn_by_him()) holds and no data file does, one phrase each: his arrows with a loose end, his words beside the boxes."""
+    notes = [in_guillemets(x.strip()[:DIAG_TEXT]) for x in said["notes"] if not shows_nothing(x)]
+    return (([f"{said['loose']} arrow(s) with a loose end, left out"] if said["loose"] else []) + [f"note {x}" for x in notes[:DIAG_NOTES]]
+            + ([f"{len(notes) - DIAG_NOTES} more note(s), not shown"] if len(notes) > DIAG_NOTES else []))
+
+
+def take_diagrams(doc, got, versions, base):
+    """His versions of the diagrams (got["g"], each judged alone by read_answers()), set beside the diagrams he was shown: diagram_guard()
+    refused any other. Each gets "lines", what `read` says of it, and, when the file must change, "his": the item with his version as its
+    data file, and "again": whether it is a second one of the same page (diagram_again()), told against the first. A version the file
+    already holds: what stands beside it alone, which he may have added since. Nothing is written here. -> [(line, message)], the refusals."""
+    fails, items = [], {v["id"]: v for v in doc["items"]}
+    for vid, g in got["g"].items():
+        v, shown = items[vid], versions.get(vid)
+        again = diagram_again(base, v, shown)
+        if shown != v["fp"] and (not again or diagram_in_file(v, g["said"])):
+            g["lines"] = beside_diagram(g["said"])
+            continue
+        g["again"], page = bool(again), v if shown == v["fp"] else again
+        known, now = ({b["id"] for b in one["diagram"]["boxes"]} for one in (page, v))
+        used = known | now | ids_kept(base, vid)
+        stranger = next((b[0] for b in g["said"]["boxes"] if not b[0].startswith("~") and b[0] not in known), None)
+        boxes, arrows, limits = his_version(g["said"], page["diagram"], (f"n{k}" for k in itertools.count(1) if f"n{k}" not in used),
+                                            [b for b in v["diagram"]["boxes"] if b["id"] not in known])
+        why = (f"box {stranger} of his diagram is no box of {v['file']} - expected the ids of that file, and `~…` for a box he drew" if stranger else
+               "his diagram holds no box that has a text - an emptied diagram is never taken: ask him what he wants" if not boxes else
+               f"his diagram holds {len(boxes)} boxes - expected 1 to {DIAG_BOXES}" if len(boxes) > DIAG_BOXES else
+               f"his diagram holds {len(arrows)} arrows - expected at most {DIAG_ARROWS}" if len(arrows) > DIAG_ARROWS else "")
+        data = diagram_bytes({"boxes": boxes, "arrows": arrows})
+        his, bad = (None, "") if why else diagram_from(v, base, data)  # read back as `build` will: a file it refuses is never written
+        if bad:
+            why = f"his diagram cannot be saved as a data file: {bad}"
+        others = [o["id"] for o in doc["items"] if o is not v and o["file"] and same_file(base, o["file"], v["file"])] if data != v["held"] else []
+        if others and not why:
+            why = (f"{v['file']} is also the file of {', '.join(others)}: his version would replace what he was shown there - give each item its own "
+                   f"copy of the file, then build the page again")
+        if why:
+            fails.append((g["line"], f"{vid}: {why}"))
+            continue
+        g["changes"] = diagram_changes(v["diagram"], his["diagram"])
+        g["lines"] = g["changes"] + beside_diagram(g["said"]) + limits
+        if data != v["held"]:
+            g["his"] = his
+    return fails
+
+
+def same_file(base, one, other):
+    """Whether two names of a folder are one file (a disk that does not tell capitals apart, a link)."""
+    try:
+        return os.path.samefile(os.path.join(base, one), os.path.join(base, other))
+    except OSError:
+        return one == other
+
+
+def shared_files(doc, base):
+    """(`build` and `route`) Two diagrams on one data file: his version of one would replace what he was shown on the other -> [(line,
+    message)], one for each later item. `read` refuses it only where he changed one of them (take_diagrams()): that page is already his."""
+    fails, first = [], []
+    for v in (v for v in doc["items"] if v["diagram"]):
+        twin = next((o for o in first if same_file(base, o["file"], v["file"])), None)
+        if twin:
+            fails.append((v["seen"]["fichier"]["line"], f"{v['id']}: « {VOCAB[doc['lang']].item_shown['fichier']} » names « {v['file']} », the data file of "
+                                                        f"{twin['id']} too - expected one data file per diagram: copy it under another name for one of the two"))
+        else:
+            first.append(v)
+    return fails
+
+
+def diagram_told(v, g):
+    """The lines `read` prints after the verdict of a diagram he changed: what changed, then where his version is: already in the file
+    when nothing had to be written; else in the file now, the earlier one kept, said as a layout when places or sizes alone changed."""
+    end = f"his version is already in {v['file']}"
+    if "his" in g:
+        moved = not g["changes"] and g["his"]["diagram"]["drawing"] != v["diagram"]["drawing"]
+        end = f"{'boxes moved only; his layout' if moved else 'his version'} is now in {v['file']}; yours is kept as {g['copy']}"
+    return [f"{v['id']} diagram: {s}" for s in [*g["lines"], end]]
+
+
+def doc_before(doc, base, held, versions):
+    """The questions file as the page his text answers showed it, once a text of that page was read: each diagram of `held` (the ids) as
+    the last file kept in seen\\ before his version replaced it whose fingerprint is the one of `versions`. An item with no such file
+    stays as it is."""
+    return dict(doc, items=[next((one for _, one in items_before(base, v) if one["fp"] == versions.get(v["id"])), v) if v["id"] in held else v
+                            for v in doc["items"]])
+
+
+def answers_apart(text, doc, got, vids):
+    """What the second text of a page changes in the questions file beside the diagrams he changed again (`vids`), their verdicts and its
+    validation -> "" when nothing, or the reason of the refusal: as for any text of a page already read, his other answers are the ones the
+    file holds; and a text he validated before the one read is no later word of his. `text`, `doc`: questions.md."""
+    voc = VOCAB[doc.get("lang", "fr")]
+    if got["validated"] and doc["stamp"] and got["validated"] < doc["stamp"]:
+        return f"in a text he validated on {got['validated']}, before the one read ({doc['stamp']})"
+    as_now = {k: a for k, a in got["v"].items() if k not in vids}
+    for v in doc["items"]:
+        verdict = voc.verdict_re.match(unicodedata.normalize("NFC", v["verdict"])) if v["id"] in vids else None
+        if verdict:
+            as_now[v["id"]] = {"kind": voc.verdicts[verdict.group(1)], "rhs": v["verdict"]}
+    if write_back(text, doc, dict(got, v=as_now, validated=doc["stamp"])) == text:
+        return ""
+    held = [(q["id"], q["seen"]["votre decision"]["value"], got["q"]) for q in doc["questions"]] + [
+        (v["id"], v["verdict"], as_now) for v in doc["items"] if not v["info"]] + [(d["id"], d["answer"] or "", got["d"]) for d in doc["decisions"]]
+    apart = [i for i, was, said in held if said.get(i, {}).get("rhs", "") != was]
+    return f"with other answers than those {FILE_NAME} holds" + (f" ({', '.join(apart)})" if apart else "")
+
+
+def keep_copies(base, v, his, made):
+    """Before his version (`his`, its bytes) replaces the data file of an item: that file as it is, then his version, byte for byte in
+    seen\\ (copy_name()), one number for both: the one after the last any copy of that diagram has. So no copy is ever replaced nor
+    removed (owner S7), and the last number is always the last version read (diagram_again()). Each is written, then read back: one that
+    is not whole is a usage error, before anything is replaced. `made`: gets (the data file, the copy) for each file created here. -> the
+    path of the first, from the folder."""
+    kept = copies_of(base, v["id"])
+    k = max(kept["before"] + kept["his"], default=0) + 1
+    while any(os.path.lexists(os.path.join(base, copy_name(v["id"], what, k))) for what in kept):  # a folder of that name, or in capitals
+        k += 1
+    for what, data in (("before", v["held"]), ("his", his)):
+        name, why = copy_name(v["id"], what, k), ""
+        target = os.path.join(base, name)
+        try:
+            os.makedirs(os.path.join(base, SEEN_DIR), exist_ok=True)
+            with open(target, "xb") as copy:
+                made.append((v["file"], name))
+                copy.write(data)
+                copy.flush()
+                os.fsync(copy.fileno())
+            with open(target, "rb") as f:
+                why = "" if f.read() == data else "read back, it is not the same"
+        except OSError as ex:
+            why = str(ex)
+        if why:
+            raise UsageError(f"cannot keep a copy of {'his version of ' if what == 'his' else ''}{v['file']} as {name}: {why}")
+    return copy_name(v["id"], "before", k)
+
+
+def save_his_version(path, was, new, doc, got, base):
+    """The writing of a read that replaces a data file, every check passed: his verdict and his version saved together, or neither.
+    `was`, `new`: the bytes of questions.md. In this order: (1) each file can be written and still holds what was judged; (2) for each
+    diagram, the data file and his version copied to seen\\ and read back (keep_copies()); (3) questions.md; (4) the data files, last. A
+    failure in (1) leaves everything as it was; one in (2), (3) or (4) puts back what was replaced, removes the copies made here, and says
+    so: no copy of his stays without its data file. But a data file that could not be put back holds his version: its two copies stay, the
+    earlier one named. Stopped dead (a power cut) after (2): both copies stay, the data file as it was: harmless, the next reading takes the
+    next number; between (3) and (4), the verdict names his version, which the file does not hold: `build` asks the item again, never an
+    approval of another diagram, and his version is in seen\\."""
+    taken = [(v, got["g"][v["id"]]) for v in doc["items"] if "his" in got["g"].get(v["id"], {})]
+    held = [(path, was)] + [(os.path.join(base, v["file"]), v["held"]) for v, _ in taken]
+    for target, before in held:
+        refuse_read_only(target)
+        try:
+            with open(target, "rb") as f:
+                same = f.read() == before
+        except OSError as ex:
+            raise UsageError(f"cannot read {target}: {ex.strerror} - nothing written") from ex
+        if not same:
+            raise UsageError(f"{target} was changed by another program while his text was read - nothing written; run the same read again")
+    names, fresh = " and ".join([FILE_NAME] + [v["file"] for v, _ in taken]), not os.path.isdir(os.path.join(base, SEEN_DIR))
+    made, begun = [], []  # the copies made here; the files whose replacing began
+    try:
+        for v, g in taken:
+            g["copy"] = keep_copies(base, v, diagram_bytes(g["his"]["diagram"]), made)
+        begun.append(path)
+        write_file(path, new)
+        for v, g in taken:
+            begun.append(os.path.join(base, v["file"]))
+            write_diagram(begun[-1], g["his"]["diagram"])
+    except BaseException as ex:
+        lost, stuck = {}, []
+        for target, before in reversed(held):
+            try:
+                if target in begun:
+                    with open(target, "rb") as f:
+                        same = f.read() == before
+                    if not same:
+                        write_file(target, before)
+            except (OSError, UsageError) as why:
+                lost[os.path.basename(target)] = str(why)
+        for file, name in made:
+            try:
+                if file not in lost:
+                    os.remove(os.path.join(base, name))
+            except OSError:
+                stuck.append(name)
+        if fresh and os.path.isdir(os.path.join(base, SEEN_DIR)) and not os.listdir(os.path.join(base, SEEN_DIR)):
+            try:
+                os.rmdir(os.path.join(base, SEEN_DIR))
+            except OSError:
+                pass  # an empty folder
+        if not isinstance(ex, UsageError):
+            raise
+        kept = {v["file"]: g["copy"] for v, g in taken if v["file"] in lost}
+        raise UsageError(f"{ex} - " + (
+            "; ".join(f"{file} could not be put back as it was ({why})" + (f", its earlier version is {kept[file]}" if file in kept else "") for file, why in lost.items())
+            + ": his answers and his diagram do not go together there; solve that, then build the page again and ask him again" if lost else
+            f"nothing is replaced, {names} are as they were" if not begun else
+            f"{names} are as they were, nothing of his answers is saved; solve that, then read the same text again")
+            + (f"; {' and '.join(stuck)}, made by this reading, could not be removed: delete it" if stuck else "")) from ex
 
 
 # (English words, Task 3, spec § Mismatch warning) everyday words that say a text's language. The spec's lists, but for
@@ -1342,14 +2229,16 @@ def lint(text, folder=None):
     for v in doc["items"]:
         check_item(v, folder, fail, note)
         # its own fingerprint, and the one `read` wrote under its verdict (grammar § 11): a `bon pour moi` given on another
-        # file or title is not this item's verdict any more (`stale`: the page asks it again)
+        # file or title is not this item's verdict any more (`stale`: the page asks it again). `fix_fp`: the one `read` writes
+        # under « à corriger », another than `fp` on a diagram alone (its drawing counts)
         v["fp"], v["stale"] = fingerprint(doc, v), False
+        v["fix_fp"] = fingerprint(doc, v, drawing=True) if v["diagram"] else v["fp"]
         mark = v["seen"].get(ITEM_MARK)
         said = mark["value"].strip().strip("`").strip() if mark else ""
         if said and not MARK_RE.match(said):
             note(mark["line"], f"{v['id']}: « {voc.mark} » holds « {said} », no fingerprint `read` writes - expected 16 "
                                f"hexadecimal digits, or no such line: the verdict is read as written")
-        elif said and said != v["fp"] and (v["text"] or v["image"] or v["video"] or v["sound"] or v["page"] or v["planning"]) is not None \
+        elif said and said != v["fp"] and (v["text"] or v["image"] or v["video"] or v["sound"] or v["page"] or v["planning"] or v["diagram"]) is not None \
                 and (voc.verdict_re.match(unicodedata.normalize("NFC", v["verdict"])) or [None, ""])[1] == voc.ok:
             v["stale"] = True
             note(mark["line"], f"{v['id']}: « {voc.ok} » was given on another version of it ({voc.mark} {said}, now "
@@ -2001,6 +2890,50 @@ def plan_html(v, t):
     return "\n".join(o + ["</div>"])
 
 
+def diagram_kit():
+    """The script that draws a diagram (DIAG_KIT) as the page carries it, inside a <script type="text/plain"> its own script reads ->
+    (the text, ""), or (None, why it cannot be used: unreadable, not UTF-8, empty, a NUL in it). Its line ends LF; `</script` and
+    `<!--`, which would close or swallow that element, written `<\\/script` and `<\\!--`: the same script to a browser. It is run as
+    it stands there, never turned back."""
+    try:
+        with open(DIAG_KIT, "rb") as f:
+            text = f.read().decode("utf-8-sig")
+    except OSError as ex:
+        return None, f"cannot be read ({ex.strerror})"
+    except UnicodeDecodeError as ex:
+        return None, f"is damaged (not UTF-8, byte {ex.start})"
+    if shows_nothing(text):
+        return None, "is damaged (it holds nothing)"
+    if "\x00" in text:  # no browser keeps one: the script would be another
+        return None, f"is damaged (a NUL, character {text.index(chr(0))})"
+    return re.sub("</(?=script)", r"<\\/", LINE_RE.sub("\n", text), flags=re.I).replace("<!--", "<\\!--"), ""
+
+
+def diagram_html(v, t):
+    """An item's diagram as one static list, its boxes in the file's order, under each the arrows that leave it: what the page's script
+    draws it from (a value the file does not give is written "" or as its default), and what a viewer with no script or a printer
+    shows. Every text is escaped once. `data-drawing`: the drawing's own fingerprint (`fix_fp`), which the page keeps his answers by. The
+    page's first diagram carries the script that draws them all (check(): v["kit"])."""
+    d = v["diagram"]
+    said = {b["id"]: b["text"] for b in d["boxes"]}
+
+    def shown(x):
+        return LINE_RE.sub("&#10;", html.escape(x, quote=False))
+
+    def attrs(**values):
+        return "".join(f' data-{k}="{html.escape(str(x), quote=True)}"' for k, x in values.items())
+
+    o = [f'<div data-dg="{v["id"]}" data-drawing="{v["fix_fp"]}">', '<ol class="dg-list">']
+    for b in d["boxes"]:
+        o.append("<li data-dg-box" + attrs(**{k: b[k] for k in DIAG_BOX if k != "text"}) + ">" + shown(b["text"]) + "".join(
+            "<span data-dg-arrow" + attrs(to=a["to"], text=a["text"]) + f"> → {shown(said[a['to']])}"
+            + (f" ({shown(a['text'])})" if a["text"] else "") + "</span>" for a in d["arrows"] if a["from"] == b["id"]) + "</li>")
+    o += ["</ol>", "</div>"]
+    if v.get("kit"):
+        o.append(f'<script type="text/plain" id="dg-kit">{v["kit"]}</script>')
+    return "\n".join(o)
+
+
 def plan_images(doc):
     """Every planning image `build` took, in the files' order: plannings, then entries, then each `images` array."""
     return [(v, i) for v in doc["items"] if v["planning"] for e in sorted(v["planning"]["entries"], key=lambda e: e["rank"])
@@ -2037,7 +2970,9 @@ def item_html(v):
     the earlier one quoted (a verdict carried over a corrected text would be one he never gave). A `bon pour moi` given on
     another version of the item (`stale`, its `Empreinte`: Pass 21, audit A-001) is not taken either: quoted, the card opens
     unfolded. `data-vfp`: the item's own fingerprint, by which the page drops an answer it kept for an earlier version.
-    (planning) A planning: plan_html(). Looked at only (`data-info`): no verdict, so no place for the owner's words."""
+    (planning) A planning: plan_html(). Looked at only (`data-info`): no verdict, so no place for the owner's words.
+    A diagram: diagram_html(); its « à corriger » is carried only while its drawing is the one it was read on, places, sizes and
+    colours included (`fix_fp`)."""
     vid = v["id"]
     voc = VOCAB[v.get("lang", "fr")]  # (English words, 2026-12-18) the verdict read in the file's words
     t = PAGE_TEXT[voc.lang]  # (English page) the card's own words in the file's language
@@ -2045,7 +2980,12 @@ def item_html(v):
     words = (verdict.group(2) or "") if verdict else ""
     fold = approved(v)
     mark = v["seen"].get(ITEM_MARK)
-    fix = bool(verdict) and verdict.group(1) == voc.fix and bool(mark) and mark["value"].strip().strip("`").strip() == v["fp"]
+    said_mark = mark["value"].strip().strip("`").strip() if mark else ""
+    asked = bool(verdict) and verdict.group(1) == voc.fix
+    # whether the `Empreinte` names the item as it is now: `fix_fp` under « à corriger », `fp` under « bon pour moi »; either one with
+    # no verdict above it. The two differ on a diagram alone (lint())
+    same = said_mark == v["fix_fp"] or said_mark == v["fp"] and not asked
+    fix = asked and same
     attrs = f' data-seed-verdict="ok" data-seed-note="{html.escape(words, quote=True)}" data-fold' if fold \
         else f' data-seed-verdict="fix" data-seed-note="{html.escape(words or t["fix_words"], quote=True)}"' if fix else " data-info" if v["info"] else ""
     o = [f'<section class="v" id="v-{vid}" data-item="{vid}" data-vfp="{v["fp"]}"{attrs} tabindex="-1" aria-labelledby="{vid}-title">',
@@ -2059,10 +2999,9 @@ def item_html(v):
                  f'<button type="button" data-unfold="{vid}">{t["unfold"]}</button></p>')
     if "a verifier" in v["seen"]:
         o.append(f'<dl><div><dt>{t["to_check"]}</dt><dd>{inline(v["seen"]["a verifier"]["value"])}</dd></div></dl>')
-    # (real-use 2026-12-18) an image, a video, a sound or a web page changed since the verdict `read` wrote (its `Empreinte`
-    # another version): one line; not beside « bon pour moi, sur une version d'avant », which says it already
-    said_mark = mark["value"].strip().strip("`").strip() if mark else ""
-    if v["text"] is None and MARK_RE.match(said_mark) and said_mark != v["fp"] and not v.get("stale"):
+    # (real-use 2026-12-18) an item that is no text changed since the verdict `read` wrote (its `Empreinte` another version):
+    # one line; not beside « bon pour moi, sur une version d'avant », which says it already
+    if v["text"] is None and MARK_RE.match(said_mark) and not same and not v.get("stale"):
         o.append(f'<div class="chgline">{t["changed_item"]}</div>')
     if v["image"]:
         # an image (Pass 16): inside the page as a `data:` address (nothing from the network, the page stays one file), its
@@ -2109,6 +3048,8 @@ def item_html(v):
         o.append(f'<p class="pichint" id="{vid}-nonav" hidden>{t["no_nav"]}</p>')
     elif v["planning"]:
         o.append(plan_html(v, t))
+    elif v["diagram"]:
+        o.append(diagram_html(v, t))
     else:
         blocks = render(text_flow(v["text"] or ""), chapters=False)[0]
         if v.get("was") is not None:
@@ -2320,7 +3261,7 @@ def render(flow, chapters=True, tips=None):
     return out, toc, starts, first_q
 
 
-def fingerprint(doc, item=None, question=None, decision=None):
+def fingerprint(doc, item=None, question=None, decision=None, drawing=False):
     """What the owner answers on: the questions and the own decisions as parsed. The page keeps
     it with the answers; answers kept under another fingerprint lose their validation. Left out:
     the chapters' prose, `Votre décision` (filled once the answers are read back) and `Votre
@@ -2335,10 +3276,12 @@ def fingerprint(doc, item=None, question=None, decision=None):
     the same question stays his); with a `Porte sur` (Pass 36, audit 2026-11-09 d A-003), the id and own fingerprint of the
     item it names, appended (none: as before). With `decision` (Pass 32, audit c A-001): that own decision's (its `data-dfp`), of its
     id and text. (planning) A planning counts by its id, its title and what read_planning() hashed of its data file: never when
-    its source was read, nor whether a verdict is asked on it."""
+    its source was read, nor whether a verdict is asked on it. A diagram counts by its id, its title and diagram_hash(): never where
+    its boxes stand nor their size. With `item`, a diagram, and `drawing`: the fingerprint his « à corriger » on it stands on,
+    diagram_drawing_hash() in the place of that hash."""
     def entry(v):
-        if v["planning"]:
-            return [v["id"], v["title"], v["planning"]["hash"]]
+        if v["planning"] or v["diagram"]:
+            return [v["id"], v["title"], (v["planning"] or v["diagram"])["drawing" if drawing else "hash"]]
         media = (v["image"] or v["video"] or v["sound"] or v["page"] or (None, None))[1]
         return [v["id"], v["title"], hashlib.sha256(media if media is not None else (v["text"] or "").encode("utf-8")).hexdigest()]
     own = None
@@ -2492,16 +3435,20 @@ def page(doc, folder, job=""):
     return re.sub(r"__(%s)__" % "|".join(parts), lambda m: parts[m.group(1)], template)
 
 
-def write_file(target, data):
-    """Written whole or not at all: a temp file, then a rename over the old file."""
-    # (Pass 59, audit h C1) a read-only target is refused on every system: the rename replaces one on Linux
-    # (`os.access` passes as root on WSL: the mode's owner-write bit is read instead)
+def refuse_read_only(target):
+    """(Pass 59, audit h C1) A read-only target is refused on every system: the rename of write_file() replaces one on Linux
+    (`os.access` passes as root on WSL: the mode's owner-write bit is read instead)."""
     try:
         writable = os.stat(target).st_mode & stat.S_IWUSR
     except OSError:  # absent (a first write), or unreadable: the write below says what fails
         writable = True
     if not writable:
         raise UsageError(f"cannot write {target}: read-only file - nothing written")
+
+
+def write_file(target, data):
+    """Written whole or not at all: a temp file, then a rename over the old file."""
+    refuse_read_only(target)
     try:
         with open(target + ".tmp", "wb") as f:
             f.write(data)
@@ -2624,15 +3571,23 @@ def check(folder):
     -> (exit code, lines to print, the checked file, the page's bytes, the path of questions.md, the bytes of a new
     validation.id or None: Pass 80); on exit 1 the file and the bytes are None and the lines are build's refusal; on exit 0
     they are build's lines before `page:`. Writes nothing (`route` shares it). (speed S2 b) A 7th value: the `jargon`,
-    `planning Vnn:` and `note` lines `route` prints after its first line (build's, in its order; its note on the folder's
-    identity left out). (planning) A `planning Vnn:` line says what the calling skill's text cannot fix: never a note."""
+    `planning Vnn:`, `diagram Vnn:` and `note` lines `route` prints after its first line (build's, in its order; its note on the
+    folder's identity left out). (planning) A `planning Vnn:` or `diagram Vnn:` line says what the calling skill's text cannot fix:
+    never a note. The script that draws the diagrams (diagram_kit()) is read here, for the page's first one: absent or damaged, exit 1."""
     path, text = read_questions(folder)
     if inside_skill(folder):
         raise UsageError(f"'{folder}' is inside the skill's own folder, where build must write no "
                          f"{PAGE_NAME} - expected a validation folder, or a copy of the example "
                          f"made outside the skill")
     fails, notes, stats = lint(text, os.path.dirname(path))
-    fails = sorted(fails + long_tabs(stats["doc"]))
+    drawn = [v for v in stats["doc"]["items"] if v["diagram"]]
+    if drawn:
+        drawn[0]["kit"], why = diagram_kit()
+        if why:
+            fails.append((drawn[0]["seen"]["fichier"]["line"],
+                          f"{drawn[0]['id']}: « {drawn[0]['file']} » is a diagram, and the file of this skill that draws it, {DIAG_KIT}, "
+                          f"{why} - expected it whole beside {os.path.basename(__file__)}: install the skill again"))
+    fails = sorted(fails + long_tabs(stats["doc"]) + shared_files(stats["doc"], os.path.dirname(path)))
     notes = sorted(notes + mismatch_notes(stats["doc"]))  # (English words, Task 3) build and route only, never read
     out = [f"FAIL {FILE_NAME}:{line}: {message}" for line, message in fails]
     if not fails:
@@ -2640,7 +3595,7 @@ def check(folder):
         for item, fields in stats["words"]:
             out.append(f"words {item}: " + " | ".join(f"{name} {count}" for name, count in fields))
         out += jargon_lines(stats["doc"])
-    at = len(out)  # where the `planning Vnn:` lines go, once the page is weighed
+    at = len(out)  # where the `planning Vnn:` and `diagram Vnn:` lines go, once the page is weighed
     out += [f"note {FILE_NAME}:{line}: {message}" for line, message in notes]
     if fails:
         out.append(f"FAIL: {len(fails)} structure error(s) in {path} - fix each named line, then run "
@@ -2661,8 +3616,8 @@ def check(folder):
     if pictures and not heavy:
         fit_images(stats["doc"], len(data))
         data = written()
-    out[at:at] = [x for v in stats["doc"]["items"] if v["planning"] for x in v["planning"]["info"]]
-    info = [x for x in out if x.startswith(("jargon ", "planning ", "note "))]
+    out[at:at] = [x for v in stats["doc"]["items"] if v["planning"] or v["diagram"] for x in (v["planning"] or v["diagram"])["info"]]
+    info = [x for x in out if x.startswith(("jargon ", "planning ", "diagram ", "note "))]
     if heavy:
         return 1, [f"FAIL {FILE_NAME}:{heavy[0]}: {heavy[1]}"] + out[1:] + [
             f"FAIL: the page of {path} would weigh more than 16 MB - no page written; make its files lighter, or leave an "
@@ -2703,7 +3658,7 @@ def open_page(path):
 
 def build_open(folder):
     """(speed S8) `build --open`: `build`, then the page opened only when it printed no `note` and no `jargon` line (each
-    one is to fix first; a `planning Vnn:` line is not). One line `opened: <path>` or `not opened: <reason>` just before `page:`, which stays last; exit 1:
+    one is to fix first; a `planning Vnn:` or `diagram Vnn:` line is not). One line `opened: <path>` or `not opened: <reason>` just before `page:`, which stays last; exit 1:
     nothing opened, no line."""
     code, out = build(folder)
     if code:
@@ -2860,11 +3815,14 @@ def build_chat(folder):
     with open(out[-1][len("page: "):], encoding="utf-8") as f:
         page_html = f.read()
     pending, source, why = len([x for x in out if x.startswith(("note ", "jargon "))]), chat_from(), None
-    if pending:
+    markup = page_html[page_html.index("<body data-fp"):page_html.index("\n<script>\n")]
+    if '<div data-dg="' in markup:  # first: no note put right would bring it to the chat
+        why = "a diagram"
+    elif pending:
         why = f"{pending} note or jargon line{'s' if pending > 1 else ''} to fix first"
     elif not source:
         why = "this copy of the skill is not a published one"
-    elif re.search(r'<(?:img|video|audio|source|iframe)\b[^>]*(?:="data:| srcdoc=")', page_html[page_html.index("<body data-fp"):page_html.index("\n<script>\n")]):
+    elif re.search(r'<(?:img|video|audio|source|iframe)\b[^>]*(?:="data:| srcdoc=")', markup):
         why = "the page holds an image, a sound, a video or a web page"
     else:
         text = chat_page(page_html, source)
@@ -2926,7 +3884,7 @@ def correction_of(doc):
     a correction round, confirmed in the chat (SKILL.md § 3). -> {"is": bool, "elements": [{"id": "Vnn", "asked": bool}],
     "page": [the reasons it is no correction round, the page then], "skip": ["Vnn"]}. Per item, in id order: approved on this
     very version (approved()) -> `skip` (not shown again, counts for nothing); an image, video, sound or web page -> a page
-    (Q4); a planning, to validate or looked at only -> a page; a text item with no seen\\ copy -> a page (a document he never read); no verdict on it -> a page; its `Empreinte`
+    (Q4); a planning, to validate or looked at only, or a diagram -> a page; a text item with no seen\\ copy -> a page (a document he never read); no verdict on it -> a page; its `Empreinte`
     equal to its fingerprint now (not approved: « à corriger » on this version) -> a page (not corrected yet); else an
     element, `asked` False when he had approved an earlier version (`stale`: « ⚠️ non demandé »). The round: an earlier
     `read` in the file (its `VALIDÉ` or an `Empreinte`), an item, no page reason, fewer brand-new questions (register
@@ -2946,6 +3904,8 @@ def correction_of(doc):
             reasons.append(f"{vid}: shown for information")
         elif v["planning"]:
             reasons.append(f"{vid}: a planning")
+        elif v["diagram"]:
+            reasons.append(f"{vid}: a diagram")
         elif v["text"] is None:
             reasons.append(f"{vid}: an image, video, sound or web page")
         elif v.get("was") is None:
@@ -3232,7 +4192,8 @@ def route(folder):
     print); exit 0 = one line, `PAGE: ...` or `CHAT: ...`. Writes nothing. A question still to answer = as the page reads
     it: its `Votre décision` empty, or holding no answer the page writes (build's note: the page shows it open). (Pass 75,
     audit 10 B-F3) A question whose `Dépend de Qnn=X` names a question decided otherwise cannot apply (`read` takes its
-    `sans objet`): counted neither as a question nor for its `irréversible` choices; Qnn still to answer, or decided X: counted."""
+    `sans objet`): counted neither as a question nor for its `irréversible` choices; Qnn still to answer, or decided X: counted.
+    A diagram he has not approved: always the page, `Vnn: a diagram` among the reasons, whatever the criteria hold."""
     bar = criteria()
     code, out, doc, _, _, _, info = check(folder)
     if code:
@@ -3254,6 +4215,8 @@ def route(folder):
             "items": f"{shown} item(s) to validate",
             "irreversible": f"{len(marked)} choice(s) tagged {VOCAB[doc['lang']].irreversible_word}: {', '.join(marked)}"}
     met = [f"{said[k]} (a page from {bar[k]})" for k in CRITERIA_KEYS if counts[k] >= bar[k]]
+    # a diagram he has not approved: its own reason, correction_of()'s, whatever the criteria (the chat cannot show one)
+    met += [f"{v['id']}: a diagram" for v in judged if v["diagram"] and v["id"] not in c["skip"]]
     if len(judged) < len(doc["items"]):
         met.append(f"{len(doc['items']) - len(judged)} item(s) shown for information (always a page)")
     # (speed S2 b) build's jargon and note lines (the mismatch note among them), in build's order
@@ -3272,13 +4235,15 @@ def too_heavy(doc, weight):
     order (the page without its images, videos, sounds and web pages, then each one's share added in turn: an image's, a
     video's or a sound's base64, a web page's escaped text), naming every image, video, sound and web page with its size
     (Pass 18: a web page counts; Pass 23: a sound; Pass 17 T3-2: the advice is a lighter file or a later round, as a stage
-    keeps one folder, SKILL.md § 1)."""
+    keeps one folder, SKILL.md § 1). The script that draws the diagrams counts too, in the share of the item that carries it, and is
+    named apart: no calling skill can make it lighter."""
     if weight <= PAGE_BYTES:
         return None
-    media = [v for v in doc["items"] if v["image"] or v["video"] or v["sound"] or v["page"]]
-    sizes = [len((v["image"] or v["video"] or v["sound"] or v["page"])[1]) for v in media]
+    media = [v for v in doc["items"] if v["image"] or v["video"] or v["sound"] or v["page"] or v.get("kit")]
+    sizes = [len(v["kit"].encode("utf-8") if v.get("kit") else (v["image"] or v["video"] or v["sound"] or v["page"])[1]) for v in media]
+    editor = "".join(f"beside the diagram editor ({n:,} bytes, the same on every page), " for v, n in zip(media, sizes) if v.get("kit"))
     # base64: 4 characters per 3 bytes, the last group padded; a web page: its escaped text in the frame's srcdoc, as UTF-8
-    shares = [len(srcdoc(v).encode("utf-8")) if v["page"] else 4 * ((n + 2) // 3) for v, n in zip(media, sizes)]
+    shares = [n if v.get("kit") else len(srcdoc(v).encode("utf-8")) if v["page"] else 4 * ((n + 2) // 3) for v, n in zip(media, sizes)]
     total = weight - sum(shares)
     at = None
     for v, share in zip(media, shares):
@@ -3287,10 +4252,10 @@ def too_heavy(doc, weight):
             at = v
             break
     line = at["seen"]["fichier"]["line"] if at else (doc["title_line"] or 1)
-    files = ", ".join(f"{v['file']} ({n:,} bytes)" for v, n in zip(media, sizes)) or "no image, video, sound or web page"
-    cut = f": make these files lighter, or leave {at['id']} and the items after it for a later round" if at else ""
+    files = ", ".join(f"{v['file']} ({n:,} bytes)" for v, n in zip(media, sizes) if not v.get("kit"))
+    cut = f": {'make these files lighter, or ' if files else ''}leave {at['id']} and the items after it for a later round" if at else ""
     return line, (f"the page would weigh {weight:,} bytes - expected at most 16 MB ({PAGE_BYTES:,} bytes, the limit of a "
-                  f"Claude artifact page); it carries {files}{cut}")
+                  f"Claude artifact page); {editor}it carries {files or 'no image, video, sound or web page'}{cut}")
 
 
 # --- reading the answers back -----------------------------------------------------------------
@@ -3408,7 +4373,8 @@ VOCAB = {
         excerpt_end_re=EXCERPT_END_RE, timed_place=TIMED_PLACE, sound_place=SOUND_PLACE, second_alone_re=SECOND_ALONE_RE,
         at_said="the letter à", decided_other="decided autre",
         # (planning) an entry's comment; the stamp of a page with nothing to validate
-        entry="entrée", entry_place=ENTRY_PLACE, sent="ENVOYÉ", sent_re=SENT_RE, sent_shapes=SENT_SHAPES),
+        entry="entrée", entry_place=ENTRY_PLACE, sent="ENVOYÉ", sent_re=SENT_RE, sent_shapes=SENT_SHAPES,
+        diagram="schéma"),  # the line that carries his version of a diagram: `Vnn schéma : <json>`
     "en": Vocab(
         lang="en",
         labels={"key": "cle", "today": "aujourd'hui", "what we saw": "ce qu'on a vu", "several answers": "plusieurs reponses",
@@ -3467,7 +4433,8 @@ VOCAB = {
         entry="entry", entry_place="`(entry <id>)`", sent="SENT",
         sent_re=re.compile(r"^SENT ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})$"),
         sent_shapes=("`Cnn : Vnn (entry <id>) <request>`, `Cnn : <anchor> « <excerpt> » <request>`, `remark : <words>` or "
-                     "`SENT <YYYY-MM-DD HH:MM>`")),
+                     "`SENT <YYYY-MM-DD HH:MM>`"),
+        diagram="diagram"),
 }
 OTHER_LANG = {"fr": "en", "en": "fr"}
 
@@ -4054,11 +5021,12 @@ def in_words(s, doc):
 def read_answers(text, doc):
     """The pasted text, judged against the checked questions file the page was built from.
     -> (fails, got): fails = sorted (line, message); got = {"q": {id: answer}, "v": {id: answer}, "c": {id: comment},
-    "d": {id: answer}, "remark", "validated", "ident", "refused"}, an answer = {"kind", "letter", "words", "rhs", "line"}
+    "d": {id: answer}, "g": {id: {"said", "line"}}, "remark", "validated", "ident", "refused"}, an answer = {"kind", "letter", "words", "rhs", "line"}
     (an item's kind: `ok` or `fix`), a comment = read_comment's, with its "line"; "ident" = the `page-id` line read (Pass 53:
     {"fp", "seeds", "v", "jobs", "line"}; "jobs" = {its `job=`, None when it has none}: Pass 80), None when the text has
     none; "refused" = the ids of the questions whose line is refused. "validated" = the date of the stamp of this kind of
-    folder, `VALIDÉ` or, with nothing to validate, `ENVOYÉ`.
+    folder, `VALIDÉ` or, with nothing to validate, `ENVOYÉ`; "g" = his version of each diagram he changed (drawn_by_him()),
+    judged alone here, then set beside the file's by take_diagrams().
     (English words, Task 2) Each line is read in either vocabulary, the file's first; an answer's "rhs" is in the file's
     words (its fixed word replaced when the line wrote the other one's); a refusal names the words of the line's vocabulary,
     the file's when it reads in neither; the labels it names are the file's."""
@@ -4067,9 +5035,11 @@ def read_answers(text, doc):
     sends = nothing_to_validate(doc)  # its stamp is `ENVOYÉ`, else `VALIDÉ`: the other word is refused
     fv = VOCAB[doc.get("lang", "fr")]  # the file's words: what read writes back
     ov = VOCAB[OTHER_LANG[fv.lang]]
-    got = {"q": {}, "v": {}, "c": {}, "d": {}, "remark": None, "validated": None, "ident": None, "refused": set()}
+    got = {"q": {}, "v": {}, "c": {}, "d": {}, "g": {}, "remark": None, "validated": None, "ident": None, "refused": set()}
     fails, where, refused = [], {}, got["refused"]
     lines = [raw.rstrip() for raw in LINE_RE.split(unicodedata.normalize("NFC", text))]
+    drawn = {n: diagram_line(raw) for n, raw in enumerate(LINE_RE.split(text), 1)}  # as pasted: NFC moves no line end
+    diagrams = [v["id"] for v in doc["items"] if v["diagram"]]
     from_page = any(s.startswith(IDENT_WORD) for s in lines)
     end = max([n for n, s in enumerate(lines, 1) if s] or [0])
     # the last answer line: (O22) a `chat-id` line is an identity line as a `page-id` one is
@@ -4129,6 +5099,18 @@ def read_answers(text, doc):
                 fail(n, f"a second `{rv.remark}` line (first line {where['remarque']}) - expected one")
             else:
                 got["remark"], where["remarque"] = remark.group(1), n
+        elif drawn[n]:
+            (vid, said), mark = drawn[n], drawn[n][0] + " diagram"
+            state, why = drawn_by_him(said) if vid in diagrams else (None, "")
+            if vid not in diagrams:
+                fail(n, f"{vid} is no diagram of {FILE_NAME} - expected this line only after the verdict of one of {', '.join(diagrams) or '(none)'}")
+            elif mark in where:
+                fail(n, f"{vid} already has a diagram line (line {where[mark]}) - expected one line per item")
+            elif why:
+                fail(n, f"{vid}: {why}")
+            else:
+                got["g"][vid] = {"said": state, "line": n}
+            where.setdefault(mark, n)
         elif not item:
             fail(n, f"no line the page writes - expected {fv.sent_shapes if sends else fv.shapes}")
         elif item.group(1) in where:
@@ -4242,6 +5224,9 @@ def read_answers(text, doc):
             else:
                 refused.add(iid)
 
+    for vid, g in got["g"].items():  # the verdict and the version it stands on go together: neither is ever read without the other
+        if vid not in where:
+            fail(g["line"], f"{vid}: his diagram, and no verdict line of {vid} - expected `{vid} : {fv.ok}` or `{vid} : {fv.fix}` too, as the page writes them")
     # the page writes `sans objet` exactly when the named question gives no such letter
     for iid, answer in got["q"].items():
         dep = questions[iid]["depends"]
@@ -4273,7 +5258,7 @@ def ruling(answer, lang="fr"):
 def contract(doc, got):
     """One line per item for the calling skill, each kind in id order: the questions, the items to
     validate, the comments, the own decisions; the last line says the validation, or, with nothing to validate, the
-    sending (`sent:`). No line for an item shown for information."""
+    sending (`sent:`). No line for an item shown for information. After a diagram's, one line per change he made on it."""
     out = []
     for q in sorted(doc["questions"], key=lambda q: number(q["id"])):
         a, qid = got["q"].get(q["id"]), q["id"]
@@ -4293,6 +5278,7 @@ def contract(doc, got):
     for v in sorted((v for v in doc["items"] if not v["info"]), key=lambda v: number(v["id"])):
         a = got["v"].get(v["id"])
         out.append(f"{v['id']}: open — unreviewed" if not a else f"{v['id']}: {a['kind']}" + (f" — {a['words']}" if a["words"] else ""))
+        out += diagram_told(v, got["g"][v["id"]]) if v["id"] in got["g"] else []
     for cid in sorted(got["c"], key=number):
         c = got["c"][cid]
         out.append(f"{cid}: {REQUESTS[c['request']]} {c['anchor']} " + (c["place"] or f"« {c['excerpt']} »")
@@ -4363,11 +5349,12 @@ def write_back(text, doc, got):
         a, field = got["v"].get(v["id"]), v["seen"]["votre verdict"]
         fill(field, a["rhs"] if a else "")
         # under a verdict, the item's own fingerprint on a line of its own (Pass 21, audit A-001: `build` takes the verdict
-        # only while the item is the same); the verdict line itself is left whole (a caller reads it so)
+        # only while the item is the same; `à corriger` on a diagram: of its drawing too, lint()'s `fix_fp`); the verdict line
+        # itself is left whole (a caller reads it so)
         drop.update(f["line"] for f in v["fields"] if key(f["label"]) == voc.mark_key)
         if a:
             raw = lines[field["line"] - 1]
-            add[field["line"]] = [raw[:raw.index("**")] + f"**{voc.mark}{voc.colon.rstrip()}** " + v["fp"]]
+            add[field["line"]] = [raw[:raw.index("**")] + f"**{voc.mark}{voc.colon.rstrip()}** " + v["fix_fp" if a["kind"] == "fix" else "fp"]]
     rulings = {q["id"]: ruling(got["q"].get(q["id"]), voc.lang) for q in doc["questions"]}
     rulings.update({d["id"]: "open" if d["id"] in got["d"] else "kept" for d in doc["decisions"]})
     for rid, n in doc["rows"]:
@@ -4450,7 +5437,10 @@ def read(folder, ident=None, same_page=False):
     2026-12-23, S3) One case has its own line: a text copied from a page of these very questions, in a folder never read (built
     again, or its validation.id lost); `same_page` (his word that he answered that page) then takes it, no other text.
     (planning) A comment on an entry of a planning that changed since its page was built: refused whole (entry_guard()). A
-    folder with nothing to validate (nothing_to_validate()): its answers are said, ending on `sent:`, and nothing is written."""
+    folder with nothing to validate (nothing_to_validate()): its answers are said, ending on `sent:`, and nothing is written.
+    (owner S2) His version of a diagram replaces its data file exactly when the item's verdict is written, last, the earlier file
+    kept first (save_his_version()); only on the diagram he was shown (diagram_guard()). A second text of a page already read, his
+    diagram changed again on it (diagram_again()), is taken too, its other answers being the ones the file holds (answers_apart())."""
     path, text = read_questions(folder)
     if inside_skill(folder):
         raise UsageError(f"'{folder}' is inside the skill's own folder, where read must write nothing - "
@@ -4481,6 +5471,7 @@ def read(folder, ident=None, same_page=False):
     doc = stats["doc"]
     sends = nothing_to_validate(doc)  # (planning) `sent:` in place of `validated:`, and questions.md never written
     refused, got = read_answers(pasted, doc)
+    by_id = {v["id"]: v for v in doc["items"]}
     # (Pass 80, T13) the job the text or the documents answer, against this folder's validation.id: another job's
     # answers are refused whole, one line, whatever they hold (the same questions in two folders share fp and seed)
     carried = (ident or got["ident"] or {}).get("jobs") or set()
@@ -4488,9 +5479,13 @@ def read(folder, ident=None, same_page=False):
     other = sorted(j for j in carried if j is not None and j != job)
     his = got["ident"] if ident is None and (got["ident"] or {}).get("via") == "page" else None
     earlier = ((job_of(base) or (None, None, None))[2] or (None,))[0]  # validation.id names it another validation (T23): never a twin
+    # (his version of a diagram) the file as that page showed it, when a text of that page was read before: else the file itself
+    shown = (ident or got["ident"] or {}).get("v") or {}
+    then = doc_before(doc, base, [vid for vid, g in got["g"].items() if diagram_read_before(by_id[vid], g["said"])
+                                  or diagram_again(base, by_id[vid], shown.get(vid))], shown) if got["g"] and shown else doc
     # with his word (same_page), a folder read since is told the ordinary version lines below: nothing of his can change there
     twin = (bool(other and his) and earlier not in other and (same_page or not identity(doc)["seed"])
-            and not version_gaps(dict(his, jobs=set(), **({"seeds": set()} if same_page else {})), doc))
+            and not version_gaps(dict(his, jobs=set(), **({"seeds": set()} if same_page else {})), then))
     if twin and not same_page:
         return 1, [f"FAIL: this text answers the same questions, copied from a page built under another {JOB_NAME} (job "
                    f"{', '.join(other)}; this folder's job: {job or 'none'}): this folder may have been built again, or its {JOB_NAME} "
@@ -4517,9 +5512,11 @@ def read(folder, ident=None, same_page=False):
     if said_id is not None or chat:
         versions = (None if said_id is None or said_id.get("via") == "chat" else said_id["v"] if said_id["v"] is not None else
                     identity(doc)["v"] if said_id["fp"] == fingerprint(doc) else {})
-        guard = entry_guard(pasted, doc, versions, ANSWERS_NAME, path)
+        guard = entry_guard(pasted, doc, versions, ANSWERS_NAME, path) or diagram_guard(pasted, doc, versions, ANSWERS_NAME, path)
         if guard:
             return 1, guard
+        if versions is not None:
+            refused = sorted(refused + take_diagrams(doc, got, versions, base))
     # (O22) a chat confirmation: the text ends on the `chat-id` line `confirm` printed (his yes or no per changed item,
     # given in the chat, SKILL.md § 3). Read only while the folder is still that correction round, every item and every
     # decided question restated; `read` writes its VALIDÉ (the time of this reading), never the text
@@ -4555,6 +5552,8 @@ def read(folder, ident=None, same_page=False):
         absent += [f"FAIL {ANSWERS_NAME}:{got['v'][vid]['line']}: {vid} was not shown in the chat and stands approved - its "
                    f"line stays `{vid} : {fv.ok}`; to reopen it, build the page (§ 4)"
                    for vid in c["skip"] if vid in got["v"] and got["v"][vid]["kind"] != "ok"]
+        absent += [f"FAIL {ANSWERS_NAME}:{g['line']}: {vid}: a diagram is changed on the page alone, never in a chat confirmation - remove "
+                   f"this line; to let him change it, build the page (§ 4)" for vid, g in got["g"].items()]
         # (Codex F5) a placeholder of the skeleton left inside a line is never written in the record
         holes = {CHAT_TEXT[k][w] for k in CHAT_TEXT for w in ("answer", "verdict")}
         taken = {line for line, _ in refused}
@@ -4625,7 +5624,8 @@ def read(folder, ident=None, same_page=False):
         got["validated"] = None
         for vid in held:
             del got["v"][vid]
-    new = write_back(text, doc, got)  # the bytes this read would write, whole, before anything is written
+    # the bytes this read would write, whole, before anything is written; under a diagram he changed, the `Empreinte` of his version
+    new = write_back(text, dict(doc, items=[got["g"].get(v["id"], {}).get("his", v) for v in doc["items"]]), got)
     if via_chat:
         # (Codex F1) a question his new answer makes apply: answered in the chat, or on the page for an irreversible choice
         was_moot, (_, _, after) = moot_ids(doc), lint(new, base)
@@ -4643,40 +5643,68 @@ def read(folder, ident=None, same_page=False):
         if told:
             return 1, told + [f"FAIL: a chat confirmation refused - {path} is unchanged"]
     gaps = version_gaps(ident, doc, job) if ident is not None else []
+    # (his version of a diagram) a text of an earlier page never replaces a data file, even where it would change no answer: that
+    # diagram was put back since (« reviens à la version d'avant »), or changed
+    theirs = [(g["line"], vid) for vid, g in got["g"].items() if "his" in g] if gaps else []
+    # (Pass 59, audit h F1) only the answers moved (a read since the page was built), and the diagrams that read took with them
+    seed_only, why = bool(gaps) and version_gaps(dict(ident, seeds=set()), then, job) == [], ""
+    if seed_only:
+        gaps = version_gaps(ident, then, job)
+    if seed_only and theirs and all(got["g"][vid]["again"] for _, vid in theirs):
+        why = answers_apart(text, doc, got, [vid for _, vid in theirs])
+        gaps, theirs = (gaps, theirs) if why else ([], [])
+    # a text that changes nothing in the file is « the same answers read twice », unless it gives up a version of his the data file holds;
+    # said of any text another version refuses too (the re-check 2026-12-27): its line alone names the copy that page shows. Never of a
+    # chat confirmation: the chat shows no diagram, he put nothing back there
+    undone = put_back_by_him(doc, got, base, shown) if gaps and not via_chat else []
+    gaps = undone + gaps
     # (planning) with nothing to validate, no read ever moves the file: « the same answers read twice » excuses no version there
-    if gaps and (new != text or sends):
-        # (Pass 59, audit h F1) only the answers moved (a read since the page was built): a draft read from that page is
-        # confirmed in chat; a page built again would start without its comments and its `à corriger`
-        seed_only = version_gaps(dict(ident, seeds=set()), doc, job) == []
+    if gaps and (new != text or sends or theirs or undone):
+        # a draft read from that page is confirmed in chat; a page built again would start without its comments and its `à corriger`
+        seed_only = seed_only and not theirs
         if via_chat:  # (re-check S5) a chat-id text is answered by confirm again, never by a page
             gaps = [g.replace("build the page again and ask him again", "run `confirm` again and show him the new message")
                     for g in gaps]
+        # (final audit C4) what stands beside a diagram this text does not change is in no file: said here, or nobody reads it
+        gaps = gaps + [f"{vid} diagram: {x} - not in {by_id[vid]['file']}: references/diagram.md § 4, step 4"
+                       for vid, g in got["g"].items() if "his" not in g for x in beside_diagram(g["said"])]
         return 1, [f"FAIL {ANSWERS_NAME}: {gap}" for gap in gaps] + [
+            f"FAIL {ANSWERS_NAME}:{n}: {vid}: " + (
+                f"his diagram, changed again on a page already read, {why}" if why else
+                f"{by_id[vid]['file']} does not hold his version of this text, which answers an earlier page")
+            + f": it is not taken, {by_id[vid]['file']} is unchanged" for n, vid in theirs] + [
             f"FAIL: this text answers another version of the page - {path} is unchanged; "
             + ("run `confirm` again and show him the new message" if via_chat else
                "a draft already read from that page is confirmed by his plain yes in chat; build the page again only to "
                "change answers" if seed_only else "build the page again and ask the owner again")
             + ("" if sends else " (the same answers read twice change nothing and are read)")]
-    out = [ok_line(path, stats)] + contract(doc, got)
-    out = out if ident is not None else out[:-1] + [draft] + out[-1:]
+
+    def said():
+        out = [ok_line(path, stats)] + contract(doc, got)
+        return out if ident is not None else out[:-1] + [draft] + out[-1:]
     if sends:
-        return 0, out
+        return 0, said()
     # (real-use 2026-12-18) a `seen` that is no folder (a file of his) is never replaced: refused before anything is written
     seen_dir = os.path.join(base, SEEN_DIR)
     if os.path.lexists(seen_dir) and not os.path.isdir(seen_dir):
         raise UsageError(f"'{seen_dir}' is a file, where read keeps a copy of each text item as the owner read it - "
                          f"nothing written; expected no file of that name in the validation folder (move it aside)")
-    write_file(path, (b"\xef\xbb\xbf" if bom else b"") + new.encode("utf-8"))
+    mark = b"\xef\xbb\xbf" if bom else b""
+    if any("his" in g for g in got["g"].values()):
+        save_his_version(path, mark + text.encode("utf-8"), mark + new.encode("utf-8"), doc, got, base)
+    elif new != text or not got["g"]:  # his text read again, its diagram already in the file: nothing is written
+        write_file(path, mark + new.encode("utf-8"))
     keep_seen(base, doc)
-    return 0, out
+    return 0, said()
 
 
 # --- reading the answers from the Claude artifact's database ------------------------------------
 # The page writes one document per item into its collection `answers` (page_template.html, `bodies`):
 # {q, choice, note, line, fp, seed, updatedAt}; `line` is the item's line of the copied text, "" when
-# none. `ArtifactData list` with `out_dir` = <folder> saves each one as <folder>/answers/<id>.json.
+# none; (his version of a diagram) `diagram`, on a Vnn alone, the JSON of its diagram line. `ArtifactData list` with `out_dir` = <folder> saves each one as <folder>/answers/<id>.json.
 EXPORT_DIR = "answers"
 DOC_ID_RE = re.compile(r"^(?:[QVCD][0-9]+|remarque|valide)$")
+STAMP_KEY_RE = re.compile(r"[QVCD][0-9]+|V[0-9]+ diagram|remarque|valide")  # the keys of `valide`'s `lines`
 # (real-use 2026-12-18) an artifact server's listing saved as it returns it: one JSON object per line,
 # {"id": "<id>", "data": {the document}, …} (other keys ignored), blank lines ignored
 LISTING_NAME = "answers.jsonl"
@@ -4738,20 +5766,23 @@ def listing_entries(listing):
 
 
 def doc_order(q):
-    """Where a document's line stands in the copied text: questions, items to validate, comments, own decisions,
-    remark, validation."""
+    """Where a document's line stands in the copied text: questions, items to validate (`Vnn diagram`, his version of one: right
+    after its verdict), comments, own decisions, remark, validation."""
     if q in ("remarque", "valide"):
         return (4 if q == "remarque" else 5, 0)
-    return ("QVCD".index(q[0]), number(q))
+    q, _, drawn = q.partition(" ")
+    digits = q[1:].lstrip("0")
+    return ("QVCD".index(q[0]), (len(digits), digits), drawn)  # as the number they write, however long
 
 
-def stamp_gap(stamp, docs, sends=False):
+def stamp_gap(stamp, docs, sends=False, drawn=()):
     """(Pass 52, audit 2026-11-11 f F1) Why the `valide` document's stamp does not approve the exported answers, or
     None when it does. The page writes, beside a stamp, `lines`: every other document's line as the owner had it at
     « Valider » (page_template.html, `bodies`). It approves the export only when those lines equal the export's, id for
     id: none missing, none extra, none changed. An empty line and an absent document are the same (no answer: the
     reader renders neither). No `lines` at all: a page built before Pass 52, or a hand-made export. `sends`: the page has
-    nothing to validate, its stamp is « Envoyer mes commentaires »'s, `ENVOYÉ`."""
+    nothing to validate, its stamp is « Envoyer mes commentaires »'s, `ENVOYÉ`. `drawn`: {"Vnn diagram": the `diagram` field of that
+    document}, which `lines` names under that same key: a stamp approves no diagram it does not hold."""
     # (Task 2 review E2) the stamp named in its canonical word, as read --paste's draft line names it, whatever its language
     said = stamp["line"]
     for en, fr in ((VOCAB["en"].stamp, VOCAB["fr"].stamp), (VOCAB["en"].sent, VOCAB["fr"].sent)):
@@ -4759,13 +5790,43 @@ def stamp_gap(stamp, docs, sends=False):
     if "lines" not in stamp:
         return f"{said} names no answers (an older page): publish the page again"
     want = {k: v for k, v in stamp["lines"].items() if v}
-    have = {q: line for _, q, line, _ in docs if q != "valide" and line}
+    have = {q: dict(drawn).get(q, line) for _, q, line, _ in docs if q != "valide" and line}
     gaps = [(what, sorted(ids, key=doc_order)) for what, ids in (
         ("changed", [q for q in want if q in have and have[q] != want[q]]),
         ("missing", [q for q in want if q not in have]),
         ("extra", [q for q in have if q not in want]))]
     named = "; ".join(f"{what}: {', '.join(ids)}" for what, ids in gaps if ids)
     return f"{said} {'was put on other comments' if sends else 'approved other answers'} ({named})" if named else None
+
+
+def export_before(entries, doc, base):
+    """(his version of a diagram) When the documents of an export name another page than this file's, each with the same `fp`, and every
+    diagram they hold is already the one of its data file, or one he changed again on that page (diagram_again()): the page of before that
+    reading -> identity() of the file as it was then, or None: this file's page, or one that is not known. The documents name that page as
+    a whole: it is looked for among the diagrams the copies of seen\\ and the files hold. A diagram they do not hold while its file is
+    still his last version read: he may have put it back there, which read() refuses in its own words (put_back_by_him())."""
+    docs = [d for _, d, why in entries if not why and isinstance(d, dict)]
+    said = {d["q"]: d["diagram"] for d in docs if isinstance(d.get("q"), str) and isinstance(d.get("diagram"), str) and d["diagram"] and d.get("line")}
+    items, fps = {v["id"]: v for v in doc["items"] if v["diagram"]}, {d.get("fp") for d in docs if isinstance(d.get("fp"), str)}
+    if len(fps) != 1 or fps == {fingerprint(doc)} or not all(vid in items for vid in said):
+        return None
+    held = {d["q"] for d in docs if isinstance(d.get("q"), str) and d.get("diagram")}
+    back = [vid for vid, v in items.items() if vid not in held and his_last(base, v)]
+    if not said and not back:
+        return None
+    states = {vid: drawn_by_him(x)[0] for vid, x in said.items()}
+    if not all(states.values()):
+        return None
+    before = {vid: [one for _, one in items_before(base, items[vid])] for vid in [*back, *said]}
+    choices = [list({one["fp"]: one for one in ones}.values())
+               for ones in [[items[vid], *before[vid]] for vid in back] + [[*before[vid], items[vid]] for vid in said]]
+    for picked in itertools.islice(itertools.product(*choices), 4096):  # the last copies first; far more than a page has rounds
+        by = {one["id"]: one for one in picked}
+        page_then = dict(doc, items=[by.get(v["id"], v) for v in doc["items"]])
+        if fps == {fingerprint(page_then)}:
+            known = all(diagram_read_before(items[vid], state) or diagram_again(base, items[vid], by[vid]["fp"]) for vid, state in states.items())
+            return identity(page_then) if known else None
+    return None
 
 
 def read_db(folder):
@@ -4797,6 +5858,9 @@ def read_db(folder):
     fails, _, stats = lint(text, base)
     fp = None if fails else fingerprint(stats["doc"])
     refused, docs, stamp, seeds, jobs = [], [], None, set(), set()
+    # (his version of a diagram) the same export read again: its documents name the page as it was before his version replaced a file
+    shown_then, drawn = None if fails else export_before(entries, stats["doc"], base), {}
+    fp = shown_then["fp"] if shown_then else fp
     for shown, doc, why in entries:
         if why:
             refused.append(f"FAIL {shown}: {why}")
@@ -4812,13 +5876,26 @@ def read_db(folder):
         elif q == "valide" and "lines" in doc and not (isinstance(doc["lines"], dict)
                                                        and all(isinstance(v, str) for v in doc["lines"].values())):
             refused.append(f"FAIL {shown}: its `lines` is not the page's list - expected an object of lines by id")
+        elif q == "valide" and not all(STAMP_KEY_RE.fullmatch(k) for k in doc.get("lines", ())):
+            strange = next(k for k in doc["lines"] if not STAMP_KEY_RE.fullmatch(k))
+            refused.append(f"FAIL {shown}: its `lines` names {said_value(strange)}, which is no line of the page - expected the ids of its lines: "
+                           f"Qnn, Vnn, `Vnn diagram`, Cnn, Dnn or remarque")
+        elif doc.get("diagram") not in (None, "") and (q[0] != "V" or not isinstance(doc["diagram"], str) or LINE_RE.search(doc["diagram"])):
+            refused.append(f"FAIL {shown}: its `diagram` is not what the page writes - expected, on a Vnn document alone, one line of text: "
+                           f"{DIAG_LINE_TEXT}")
         elif fp is not None and doc["fp"] != fp:
             refused.append(f"FAIL {shown}: written by a page of other questions (fp {doc['fp']}, expected {fp}) - "
                            f"expected the export of the artifact built from this {FILE_NAME}"
                            + ("; a comment on an entry: the planning changed since that page was built, if it is this one: build the "
-                              "page again and ask him to comment that page" if entry_comments(doc["line"], stats["doc"]) else ""))
+                              "page again and ask him to comment that page" if entry_comments(doc["line"], stats["doc"]) else
+                              "; his version of a diagram: the diagram changed since that page was built, if it is this one: build the page "
+                              "again and tell him in the chat what he had changed" if doc.get("diagram") else ""))
         else:
             docs.append((doc_order(q), q, doc["line"], shown))
+            if doc.get("diagram") and doc["line"]:  # changed with no verdict given: no answer yet, as an empty `line`
+                voc = VOCAB[stats["doc"].get("lang", "fr")] if not fails else VOCAB["fr"]
+                drawn[q + " diagram"] = doc["diagram"]
+                docs.append((doc_order(q + " diagram"), q + " diagram", f"{q} {voc.diagram}{voc.colon}{doc['diagram']}", shown))
             seeds.add(doc.get("seed") if isinstance(doc.get("seed"), str) else None)  # (Pass 53) its round, read below
             jobs.add(doc.get("job") if isinstance(doc.get("job"), str) else None)  # (Pass 80) its validation, read below
             if q == "valide":
@@ -4828,7 +5905,7 @@ def read_db(folder):
                              f"page's collection again, or publish the page built from this {FILE_NAME}"]
     sends = not fails and nothing_to_validate(stats["doc"])
     # the other kind's stamp stays among the lines, whatever its `lines`: read() refuses it by its word, never a draft
-    gap = stamp_gap(stamp, docs, sends) if stamp is not None and stamp["line"] and not other_stamp(stamp["line"], sends) else None
+    gap = stamp_gap(stamp, docs, sends, drawn) if stamp is not None and stamp["line"] and not other_stamp(stamp["line"], sends) else None
     docs = [d for d in sorted(docs) if d[2] and not (gap and d[1] == "valide")]
     # an import `read` refuses (exit 1) or cannot write (exit 2) leaves answers.txt as it was, or absent (Pass 21, audit
     # A-004): its bytes kept here, put back after any refusal; the two writes cannot be one on Windows
@@ -4856,7 +5933,7 @@ def read_db(folder):
         # (Pass 53, audit 2026-11-11 f F2) the version the documents answer: their fp (equal to this file's, checked
         # above; it covers each item's file) and every seed they carry, compared by read() with what build would write now;
         # (Pass 80) and every job they carry, compared by read() with this folder's validation.id
-        code, out = read(folder, {"fp": fp, "seeds": seeds, "v": None, "jobs": jobs})
+        code, out = read(folder, {"fp": fp, "seeds": seeds, "v": shown_then and shown_then["v"], "jobs": jobs})
     except UsageError as ex:
         put_back()
         raise UsageError(f"{ex} - {ANSWERS_NAME} put back as it was") from ex
@@ -4971,10 +6048,11 @@ def read_clipboard(folder, grab=None, stamp=None):
                          "page-id) - nothing written; ask him to paste his answers in the chat")
     doc = judged(qtext, base)
     # (planning) his message's own text, an entry commented on an earlier version of the planning: pasted, it would be refused alike
-    guard = entry_guard(data.decode("utf-8"), doc, item_versions(ident), "clipboard", path) if doc and same_stamp(lines, stamp, doc) else []
+    said = (data.decode("utf-8"), doc, item_versions(ident), "clipboard", path)
+    guard = entry_guard(*said) or diagram_guard(*said) if doc and same_stamp(lines, stamp, doc) else []
     if guard:
         return 1, guard
-    if earlier_version(ident, doc, job[0]):
+    if earlier_version(ident, doc, job[0]) and not text_again(said[0], doc, said[2], base):
         raise UsageError("the clipboard holds a copied text of an earlier version of this page - nothing written; "
                          "ask him to paste his answers in the chat")
     if not same_stamp(lines, stamp, doc):
@@ -5060,10 +6138,11 @@ def read_window(folder, stamp=None):
                          f"message as answers.txt and run read --paste")
     doc = judged(qtext, base)
     # (planning) as read_clipboard(): the window's text left where it is
-    guard = entry_guard(data.decode("utf-8"), doc, item_versions(ident), WINDOW_ANSWERS_NAME, path) if doc and same_stamp(lines, stamp, doc) else []
+    said = (data.decode("utf-8"), doc, item_versions(ident), WINDOW_ANSWERS_NAME, path)
+    guard = entry_guard(*said) or diagram_guard(*said) if doc and same_stamp(lines, stamp, doc) else []
     if guard:
         return 1, guard
-    if earlier_version(ident, doc, job[0]):
+    if earlier_version(ident, doc, job[0]) and not text_again(said[0], doc, said[2], base):
         raise UsageError(f"{WINDOW_ANSWERS_NAME} holds a copied text of an earlier version of this page - nothing "
                          f"written; save his message as answers.txt and run read --paste")
     if not same_stamp(lines, stamp, doc):

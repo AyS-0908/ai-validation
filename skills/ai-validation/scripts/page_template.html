@@ -415,6 +415,36 @@ mark.cm sup { font: 600 10px/1 var(--ui); color: var(--accent); margin-left: 2px
 #pw-body dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 2px 12px; }
 #pw-body dt { color: var(--muted); font-size: 13.5px; padding-top: 1px; }
 #pw-body dd { margin: 0; overflow-wrap: anywhere; }
+/* (diagram, plan 2026-12-26) an item that is a diagram: `build` writes its boxes and arrows as a list (.dg-list: what a viewer with
+   no script, a printer, and a page whose editor failed show); the script makes the rest: the hint and the buttons over the editor's
+   frame, the cover on it before his first click (its words above the editor's own bar on a narrow page), under it what will not be
+   sent and his changes. The drawing keeps its own white ground, dark setting or not. Full screen (.dg-big): the head above, the
+   frame as tall as the screen leaves it, the lines in a strip under it; .dg-over: the browser refused it, the box fills the page's
+   window. The head as tall as with its two buttons from the start: the frame stays where it is at his first change */
+[data-dg] { margin: 18px 0; }
+.dg-list { margin: 0; padding-left: 1.4em; font-size: 15px; }
+.dg-list li { margin: 0 0 8px; white-space: pre-line; }
+.dg-list span { display: block; color: var(--muted); font-size: 14px; }
+@media screen { .dgon > .dg-list { display: none; } }
+.dg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; margin: 0 0 10px; }
+.dg-hint { flex: 1 1 18rem; margin: 0; color: var(--muted); font-size: 13.5px; }
+.dg-head button { padding: 4px 10px; font-size: 13.5px; }
+.dg-stage { position: relative; height: 560px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+.dg-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+.dg-cover, .dg-cover:hover { position: absolute; inset: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px 16px; border: 0; border-radius: 0; background: none; }
+.dg-cover span { padding: 7px 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.dg-cover:focus-visible { outline-offset: -4px; }
+@media (max-width: 820px) { .dg-cover, .dg-cover:hover { padding-bottom: 88px; } }
+.dg-say, .dg-title { margin: 10px 0 0; font-size: 14.5px; }
+.dg-red { color: var(--hard); font-weight: 600; }
+.dg-title { font-weight: 600; }
+.dg-yours ul { margin: 6px 0 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.dg-yours li { overflow-wrap: anywhere; }
+.dg-big { display: flex; flex-direction: column; box-sizing: border-box; margin: 0; padding: 12px 16px; background: var(--bg); color: var(--ink); }
+.dg-big > .dg-stage { flex: 1 1 auto; height: auto; min-height: 0; margin: 0; }
+.dg-big > .dg-foot { flex: none; max-height: 26vh; overflow: auto; }
+.dg-over { position: fixed; inset: 0; z-index: 50; }
+.dg-lock { overflow: hidden; }
 @media (max-width: 560px) {
   .page { padding: 22px 16px 80px; }
   h1 { font-size: 1.45rem; }
@@ -428,13 +458,14 @@ mark.cm sup { font: 600 10px/1 var(--ui); color: var(--accent); margin-left: 2px
   .remarks, .end, .box { padding: 16px; }
   .end .row button { flex: 1 1 9rem; }
   .end .row #copyit { flex: none; }
+  .dg-stage { height: 460px; margin: 0 -14px; border-width: 1px 0; border-radius: 0; }
 }
 /* (Pass 86) printed: every tab's panel in file order with its heading; no bar, no « Suivant »; (Pass 96) no item's buttons */
 @media print {
   #bar, .next, .verdict, .nextcard, .fullno { display: none !important; }
   [role="tabpanel"][hidden] { display: block !important; }
   #goal > h2, .js .tabhead, .js #own > summary { display: block; }
-  .pl { display: none; }
+  .pl, .dg-head, .dg-stage { display: none; }
 }
 </style>
 </head>
@@ -587,8 +618,22 @@ __BODY__
       "v_stale_questions": "Page modifiée depuis l'envoi du {when} : envoyez à nouveau.",
       "v_stale_answers": "Commentaires modifiés depuis l'envoi du {when} : envoyez à nouveau.",
       "v_copied": "Commentaires copiés",
+      "dg_hint": "« Ok » approuve le schéma tel que vous le laissez.",
+      "dg_click": "Cliquez dans le schéma pour le modifier", "dg_undo": "Annuler mes modifications", "dg_redo": "Rétablir mes modifications",
+      "dg_title": "Vos modifications ({n})", "dg_renamed": "boîte renommée : « {a} » devient « {b} »", "dg_added": "boîte ajoutée : « {a} »",
+      "dg_removed": "boîte supprimée : « {a} »", "dg_arrow_in": "flèche ajoutée : « {a} » vers « {b} »",
+      "dg_arrow_out": "flèche supprimée : « {a} » vers « {b} »", "dg_arrow_text": "texte de flèche : « {a} » devient « {b} »",
+      "dg_moved": "boîtes déplacées, rien d'autre ne change", "dg_note": "note : « {a} »",
+      "dg_empty": "Schéma vide : vos modifications ne seront pas transmises. « Annuler mes modifications » rétablit le schéma de départ ; pour tout refaire, choisissez « Corriger » et dites pourquoi.",
+      "dg_dead": "Le schéma ne s'ouvre pas : vos modifications ne seront pas transmises. Rechargez la page pour les retrouver.",
+      "dg_loose": "Une flèche n'est reliée qu'à une boîte : elle ne sera pas transmise.",
+      "dg_notext": "Une boîte n'a pas de texte : elle ne sera pas transmise, ni ses flèches.",
+      "dg_long": "Un texte dépasse {n} caractères : la suite ne sera pas transmise.",
+      "dg_loop": "Une flèche part d'une boîte et y revient : elle ne sera pas transmise.",
+      "dg_twice": "Deux flèches relient les mêmes boîtes dans le même sens : une seule sera transmise.",
+      "dg_large": "Schéma trop grand (200 boîtes et 400 flèches au plus) : vos modifications ne seront pas transmises.",
       "w_default": "par défaut", "w_other": "autre", "w_unclear": "pas clair", "w_moot": "sans objet", "w_ok": "bon pour moi",
-      "w_fix": "à corriger", "w_off": "décoché", "w_remark": "remarque", "w_stamp": "VALIDÉ", "w_at": "à", "w_text": "texte",
+      "w_fix": "à corriger", "w_off": "décoché", "w_remark": "remarque", "w_stamp": "VALIDÉ", "w_at": "à", "w_text": "texte", "w_diagram": "schéma",
       "w_req": ["changer", "ajouter", "supprimer", "question", "réécrire"]
     },
     "en": {
@@ -678,8 +723,22 @@ __BODY__
       "v_stale_questions": "Page changed since you sent on {when}: send again.",
       "v_stale_answers": "Comments changed since you sent on {when}: send again.",
       "v_copied": "Comments copied",
+      "dg_hint": "“Ok” approves the diagram as you leave it.",
+      "dg_click": "Click in the diagram to edit it", "dg_undo": "Undo my changes", "dg_redo": "Restore my changes",
+      "dg_title": "Your changes ({n})", "dg_renamed": "box renamed: “{a}” becomes “{b}”", "dg_added": "box added: “{a}”",
+      "dg_removed": "box removed: “{a}”", "dg_arrow_in": "arrow added: “{a}” to “{b}”",
+      "dg_arrow_out": "arrow removed: “{a}” to “{b}”", "dg_arrow_text": "arrow text: “{a}” becomes “{b}”",
+      "dg_moved": "boxes moved, nothing else changes", "dg_note": "note: “{a}”",
+      "dg_empty": "Empty diagram: your changes will not be sent. “Undo my changes” brings back the starting diagram; to start over, choose “Fix” and say why.",
+      "dg_dead": "The diagram does not open: your changes will not be sent. Reload the page to find them again.",
+      "dg_loose": "An arrow is tied to one box only: it will not be sent.",
+      "dg_notext": "A box has no text: it will not be sent, nor its arrows.",
+      "dg_long": "A text is over {n} characters: the rest will not be sent.",
+      "dg_loop": "An arrow starts from a box and comes back to it: it will not be sent.",
+      "dg_twice": "Two arrows join the same boxes the same way: only one will be sent.",
+      "dg_large": "Diagram too large (200 boxes and 400 arrows at most): your changes will not be sent.",
       "w_default": "default", "w_other": "other", "w_unclear": "unclear", "w_moot": "not applicable", "w_ok": "approved",
-      "w_fix": "to fix", "w_off": "unticked", "w_remark": "remark", "w_stamp": "VALIDATED", "w_at": "at", "w_text": "text",
+      "w_fix": "to fix", "w_off": "unticked", "w_remark": "remark", "w_stamp": "VALIDATED", "w_at": "at", "w_text": "text", "w_diagram": "diagram",
       "w_req": ["change", "add", "remove", "question", "rewrite"]
     }
   };
@@ -995,6 +1054,367 @@ __BODY__
     if (p.list.length) PLANS[p.id] = p;
   });
 
+  // ---- a diagram to validate (plan 2026-12-26): the editor in a frame of its own, his version kept with his answers ----
+  // The frame has no origin (`allow-scripts` alone) and its own CSP: it loads nothing and keeps nothing; what it holds comes here
+  // by messages, taken as data. Everything a diagram needs is made here, on a page holding one: another page gets no element, no
+  // key and no listener of it. DGS: the diagrams by their item's id, read from the list `build` wrote:
+  // {id, box, drawing (its fingerprint, places included), boxes and arrows (as the editor takes them), plain (the same as a state
+  // of the editor), was (dgTaken() of it), head, stage, cover, foot, says, yours, back, full (its parts), frame, told (the state the
+  // frame holds, as text), busy (a diagram sent, not drawn yet), again (one more to send then), ready (drawn), asked (its state
+  // awaited), late (its timer), dead (the editor failed: the list `build` wrote is shown), over (it fills the window), edited (he
+  // changed the diagram itself since the page opened; `mark` says that much of his verdict or his words too)}
+  // His version: state.g[id] {b, a, l, t}, a `state` of the editor, only while it differs from the diagram as built; state.gu[id]:
+  // the one « Annuler mes modifications » put aside; state.dw[id]: the drawing these were made on.
+  var DG_BOXES = 200, DG_ARROWS = 400, DG_TEXT = 500, DG_NAME = 100;
+  var DG_SPACE = String.fromCharCode(28, 29, 30, 31, 133, 8203, 8288);  // what `read` calls empty beside what `\s` takes
+  var DG_BREAK = new RegExp("[\\n\\v\\f\\r" + String.fromCharCode(133, 8232, 8233) + "]+", "g");
+  // (the policy's name in two pieces: a built page holds it once per web page to validate, counted by the selftest)
+  var DG_DOC = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-" + "Policy\" content=\"default-src 'none'; "
+    + "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:\"></head><body><div></div><" + "script>";
+  var DGS = {}, dgWaits = [], dgWaited = 0, dgCopy = false, dgLate = false;
+  function dgEach(run) { Object.keys(DGS).forEach(function (id) { run(DGS[id]); }); }
+  // a state as the editor says it or as it was kept, judged whole: a copy of its four parts in one order, null for any other
+  // shape. The loose ends are counted up to what `read` takes; half a character becomes the mark of a lost one
+  function dgState(m) {
+    var ids = new Set(), ok = !!m && Array.isArray(m.b) && Array.isArray(m.a) && Array.isArray(m.t) && Number.isSafeInteger(m.l) && m.l >= 0;
+    function words(x) { return typeof x === "string"; }
+    function row(r, n) { return Array.isArray(r) && r.length === n; }
+    function full(x) {
+      return Array.from(x).map(function (c) { var n = c.charCodeAt(0); return c.length === 1 && n >= 55296 && n < 57344 ? String.fromCharCode(65533) : c; }).join("");
+    }
+    ok = ok && m.b.every(function (r) {
+      var fits = row(r, 7) && words(r[0]) && /^~?[A-Za-z0-9_-]{1,64}$/.test(r[0]) && !ids.has(r[0]) && words(r[1])
+        && ["step", "choice", "end"].indexOf(r[2]) >= 0 && r.slice(3).every(Number.isSafeInteger);
+      if (fits) ids.add(r[0]);
+      return fits;
+    }) && m.a.every(function (r) { return row(r, 3) && ids.has(r[0]) && ids.has(r[1]) && words(r[2]); })
+      && m.t.every(function (r) { return row(r, 3) && words(r[0]) && r.slice(1).every(Number.isSafeInteger); });
+    return !ok ? null : { b: m.b.map(function (r) { return [r[0], full(r[1])].concat(r.slice(2)); }), a: m.a.map(function (r) { return [r[0], r[1], full(r[2])]; }),
+      l: Math.min(m.l, DG_ARROWS), t: m.t.map(function (r) { return [full(r[0])].concat(r.slice(1)); }) };
+  }
+  function dgCut(x, n) { return Array.from(x).slice(0, n).join(""); }
+  function dgEmpty(x) { return Array.from(x).every(function (c) { return /\s/.test(c) || DG_SPACE.indexOf(c) >= 0; }); }
+  // a state as `read` takes it (validation.py his_version()): its boxes that have a text and its arrows, each text cut at its limit
+  // (counted in characters), two arrows from one box to another made one; how many boxes have no text, how many texts of a box and
+  // of an arrow are too long, how many arrows run from a box to itself, how many were made one with another. The ids in a Map: any
+  // word can be one
+  function dgTaken(g) {
+    var out = { boxes: new Map(), arrows: new Map(), empty: 0, long: 0, name: 0, loops: 0, twice: 0 }, whole = new Map();
+    function near(v, low, high) { return Math.min(Math.max(v, low), high); }
+    function text(x) { return x.replace(/\r\n?/g, "\n").normalize("NFC"); }
+    g.b.forEach(function (r) {
+      var x = text(r[1]), cut = dgCut(x, DG_TEXT);
+      if (dgEmpty(cut)) { out.empty++; return; }
+      if (cut !== x) out.long++;
+      out.boxes.set(r[0], { text: cut, at: [near(r[3], -1000000, 1000000), near(r[4], -1000000, 1000000), near(r[5], 40, 800), near(r[6], 40, 800)].join() });
+    });
+    g.a.forEach(function (r) {
+      var key = r[0] + " " + r[1], x = text(r[2]).replace(DG_BREAK, " "), had = whole.get(key);
+      if (!out.boxes.has(r[0]) || !out.boxes.has(r[1])) return;
+      if (r[0] === r[1]) { out.loops++; return; }
+      if (had) out.twice++;
+      whole.set(key, had && had[2] ? had : [r[0], r[1], dgEmpty(dgCut(x, DG_NAME)) ? "" : x]);
+    });
+    whole.forEach(function (r, key) {
+      var cut = dgCut(r[2], DG_NAME);
+      if (cut !== r[2]) out.name++;
+      out.arrows.set(key, [r[0], r[1], cut]);
+    });
+    return out;
+  }
+  function dgLarge(now) { return now.boxes.size > DG_BOXES || now.arrows.size > DG_ARROWS; }
+  // what the copied text's line says of his version (`Vnn schéma : …`), "" with none: the diagram as built, no box left with a
+  // text, too large, or an editor that failed
+  function dgSent(s, d) {
+    var g = s.g[d.id], now = g && !d.dead ? dgTaken(g) : null;
+    return now && now.boxes.size && !dgLarge(now) ? JSON.stringify(g) : "";
+  }
+  // the diagram as built: the same boxes and arrows in any order, nothing beside them
+  function dgSame(d, g) {
+    function rows(list) { return list.map(function (r) { return JSON.stringify(r); }).sort().join(); }
+    return !g.l && !g.t.length && rows(g.b) === rows(d.plain.b) && rows(g.a) === rows(d.plain.a);
+  }
+  // what he changed, a line each: the changes `read` prints (diagram_changes()), one for one (the diagram's own arrows here under the
+  // box they leave, there in the data file's order); then his notes
+  function dgChanges(d, g, now) {
+    var was = d.was, out = [], moved = false;
+    function ends(from, r) { return { a: excerpt(from.boxes.get(r[0]).text), b: excerpt(from.boxes.get(r[1]).text) }; }
+    was.boxes.forEach(function (b, id) {
+      var n = now.boxes.get(id);
+      if (n && n.text !== b.text) out.push(fill("dg_renamed", { a: excerpt(b.text), b: excerpt(n.text) }));
+      if (n && n.at !== b.at) moved = true;
+    });
+    now.boxes.forEach(function (n, id) { if (!was.boxes.has(id)) out.push(fill("dg_added", { a: excerpt(n.text) })); });
+    was.boxes.forEach(function (b, id) { if (!now.boxes.has(id)) out.push(fill("dg_removed", { a: excerpt(b.text) })); });
+    was.arrows.forEach(function (r, key) { if (!now.arrows.has(key)) out.push(fill("dg_arrow_out", ends(was, r))); });
+    now.arrows.forEach(function (r, key) { if (!was.arrows.has(key)) out.push(fill("dg_arrow_in", ends(now, r))); });
+    was.arrows.forEach(function (r, key) {
+      var n = now.arrows.get(key);
+      if (n && n[2] !== r[2]) out.push(fill("dg_arrow_text", { a: excerpt(r[2]), b: excerpt(n[2]) }));
+    });
+    moved = moved && !out.length;
+    g.t.forEach(function (r) { if (!dgEmpty(r[0])) out.push(fill("dg_note", { a: excerpt(r[0]) })); });
+    if (moved) out.push(S.dg_moved);
+    return out.map(flat);  // (an arrow whose text he removed: « », one space)
+  }
+  // under the diagram: what will not be sent, in red (an arrow tied to one box: said, not in red), then his changes; the button
+  // that undoes them, or brings back those just undone. Once the editor failed, one red line under the list, if he had changes
+  function dgPaint(d) {
+    var g = state.g[d.id], now = g ? dgTaken(g) : d.was, none = !!g && !now.boxes.size, large = !none && dgLarge(now), says = [], list = [], key;
+    d.foot.hidden = d.dead && !g;
+    d.back.hidden = dgShut() || !g && !state.gu[d.id];
+    d.back.textContent = g ? S.dg_undo : S.dg_redo;
+    d.full.hidden = !!chan && (d.refused || !dgCanFull(d));
+    if (d.dead) { if (g) says.push(S.dg_dead); }
+    else if (none) says.push(S.dg_empty);
+    else if (large) says.push(S.dg_large);
+    else if (g) {
+      if (now.empty) says.push(S.dg_notext);
+      if (now.long) says.push(fill("dg_long", { n: DG_TEXT }));
+      if (now.name) says.push(fill("dg_long", { n: DG_NAME }));
+      if (now.loops) says.push(S.dg_loop);
+      if (now.twice) says.push(S.dg_twice);
+      list = dgChanges(d, g, now);
+    }
+    key = JSON.stringify([says, list, !!g && g.l > 0]);
+    if (key === d.painted) return;
+    d.painted = key;
+    d.says.textContent = d.yours.textContent = "";
+    says.forEach(function (x) { d.says.appendChild(make("p", "", x, "dg-say dg-red")); });
+    if (g && g.l && !none && !large && !d.dead) d.says.appendChild(make("p", "", S.dg_loose, "dg-say"));
+    if (!list.length) return;
+    var ul = make("ul");
+    list.forEach(function (x) { ul.appendChild(make("li", "", x)); });
+    d.yours.append(make("p", "", fill("dg_title", { n: list.length }), "dg-title"), ul);
+  }
+  // ---- the frame and its messages ----
+  // While the artifact's database is awaited (dgLate: for LATE_MS, its documents included), no diagram opens and « Annuler » is not
+  // offered: a change made then would be written over the version of his it holds
+  function dgShut() { return dbState === "wait" && !dgLate; }
+  function dgOpen() { dgEach(dgPaint); dgShow(); }
+  // made once its card is on screen (an editor of a closed card, of a tab not shown, would start for nothing), never moved
+  function dgShow() {
+    if (dgShut()) return;
+    dgEach(function (d) {
+      if (d.frame || d.dead || !d.stage.getClientRects().length) return;
+      d.frame = make("iframe");
+      d.frame.setAttribute("sandbox", "allow-scripts");
+      d.frame.title = $(d.id + "-title").textContent;
+      d.frame.addEventListener("load", function () { d.busy = d.again = false; dgSend(d); });
+      d.frame.srcdoc = DG_DOC + $("dg-kit").textContent + "<" + "/script></body></html>";
+      d.stage.insertBefore(d.frame, d.cover);
+    });
+  }
+  function dgTell(d, m) { m.dg = 1; d.frame.contentWindow.postMessage(m, "*"); }
+  // what the frame will hold once `g` is drawn, as it will say it (it draws no loose arrow again)
+  function dgHeld(d) { return JSON.stringify(Object.assign({}, state.g[d.id] || d.plain, { l: 0 })); }
+  // the diagram sent: his version, else as built. No `ready` LATE_MS after it, in a frame he could see: the editor failed
+  function dgSend(d) {
+    function late() {
+      if (d.frame && !document.hidden && d.frame.getClientRects().length) dgDie(d);
+      else d.late = setTimeout(late, LATE_MS);
+    }
+    if (d.busy) { d.again = true; return; }
+    d.busy = true;
+    d.ready = false;
+    d.told = dgHeld(d);
+    clearTimeout(d.late);
+    d.late = setTimeout(late, LATE_MS);
+    dgTell(d, { kind: "load", lang: LANG, boxes: d.boxes, arrows: d.arrows, his: state.g[d.id] || null });
+  }
+  // The editor failed: the list `build` wrote in its place, no line of his version. That version stays kept (the store, the
+  // document's `kept`) for the next opening; a validation that approved it goes, as after any change
+  function dgDie(d) {
+    if (d.over || document.fullscreenElement === d.box) dgFull(d);
+    clearTimeout(d.late);
+    d.dead = true;
+    d.busy = d.ready = false;
+    d.stage.removeChild(d.frame);
+    d.frame = null;
+    d.box.classList.remove("dgon");
+    d.head.hidden = d.stage.hidden = true;
+    if (state.validated && state.g[d.id]) { staleStamp = state.validated; staleWhy = "Réponses"; state.validated = ""; }
+    store();
+    sync();
+    paint();
+    dgAnswered(d);
+  }
+  // a message counts only from the window of a diagram's own frame
+  function dgHear(e) {
+    var m = e.data, d = null;
+    dgEach(function (x) { if (e.source && x.frame && x.frame.contentWindow === e.source) d = x; });
+    if (!d || !m || m.dg !== 1) return;
+    if (m.kind === "error") dgDie(d);
+    else if (m.kind === "ready" && d.busy) {
+      clearTimeout(d.late);
+      d.busy = false;
+      if (d.again) { d.again = false; dgSend(d); } else d.ready = true;
+    } else if (m.kind === "state" && d.ready) dgSaid(d, dgState(m));
+  }
+  // what he left in the editor: kept when it is another diagram than the page holds for him (his gesture, as any answer; never his
+  // verdict: an edit presses neither « Ok » nor « Corriger »)
+  function dgSaid(d, g) {
+    var text = JSON.stringify(g), same = g && dgSame(d, g), had = state.g[d.id];
+    if (g && text !== d.told) {
+      d.told = text;
+      if (same ? had : JSON.stringify(had) !== text) {
+        if (same) delete state.g[d.id];
+        else state.g[d.id] = g;
+        delete state.gu[d.id];
+        mark[d.id] = 1;
+        d.edited = true;
+        changed(true);
+      }
+    }
+    dgAnswered(d);
+  }
+  // `then` run once every editor has said its last state (his last gesture is less than 300 ms old, or an arrow is half drawn), a
+  // second at most; at once, in the same task, when none is drawn. A press made meanwhile waits with it
+  function dgSettled(then) {
+    var some = false;
+    dgEach(function (d) { some = some || d.ready; });
+    if (!some && !dgWaits.length) { then(); return; }
+    dgWaits.push(then);
+    if (dgWaits.length > 1) return;
+    dgWaited = setTimeout(dgRelease, 1000);
+    dgEach(function (d) { if (d.ready) { d.asked = true; dgTell(d, { kind: "flush" }); } });
+  }
+  function dgAnswered(d) {
+    var left = false;
+    d.asked = false;
+    dgEach(function (x) { left = left || x.asked; });
+    if (!left && dgWaits.length) dgRelease();
+  }
+  function dgRelease() {
+    var list = dgWaits;
+    clearTimeout(dgWaited);
+    dgWaits = [];
+    dgEach(function (d) { d.asked = false; });
+    list.forEach(function (then) { then(); });
+  }
+  // « Annuler mes modifications »: the diagram as built, his version put aside; « Rétablir »: that version again. A change the
+  // editor had not said yet belongs to what is put aside; one made after « Annuler » is never undone by « Rétablir »
+  function dgBack(d) {
+    var undo = !!state.g[d.id];
+    dgSettled(function () {
+      var g = state.g[d.id];
+      if (!undo && g || !g && !state.gu[d.id]) return;
+      if (g) { state.gu[d.id] = g; delete state.g[d.id]; }
+      else { state.g[d.id] = state.gu[d.id]; state.g[d.id].l = 0; delete state.gu[d.id]; }
+      mark[d.id] = 1;
+      d.edited = true;
+      changed();
+      if (d.frame) dgSend(d);
+    });
+  }
+  // ---- his answers kept: on this device (load()), in the artifact's documents (attach()) ----
+  // They were given on one drawing: under another (the calling AI moved a box, or changed one), the item is asked again
+  function dgKept(raw) {
+    dgEach(function (d) {
+      var seed = vById[d.id].seed, g = raw.g && dgState(raw.g[d.id]), put = raw.gu && dgState(raw.gu[d.id]);
+      if (raw.dw && raw.dw[d.id] === d.drawing) {
+        if (g) state.g[d.id] = g;
+        else if (put) state.gu[d.id] = put;
+        return;
+      }
+      delete state.a[d.id];
+      delete state.o[d.id];
+      if (seed) state.a[d.id] = { choice: seed.choice, note: seed.note };
+      if (state.validated) { staleStamp = state.validated; staleWhy = "Page"; state.validated = ""; }
+    });
+    // a stamp set while the editor failed approved a text with no line of his version: it goes once the text holds that line
+    dgEach(function (d) {
+      if (state.validated && ((state.vl || {})[d.id + " diagram"] || "") !== dgSent(state, d)) { staleStamp = state.validated; staleWhy = "Réponses"; state.validated = ""; }
+    });
+    dgForget();
+  }
+  // a loose arrow is not drawn again when the page opens: no longer counted, but while a validation that named it stands, or in an
+  // editor he already changed something in (the database's answer can come after LATE_MS)
+  function dgForget() {
+    if (!state.validated) dgEach(function (d) {
+      var g = d.edited ? null : state.g[d.id];
+      if (g) g.l = 0;
+      if (g && dgSame(d, g)) delete state.g[d.id];
+    });
+  }
+  function dgGiven(d, text) {
+    var g = null;
+    try { g = dgState(JSON.parse(text || "null")); } catch (e) { /* no diagram this page wrote */ }
+    if (g && !dgSame(d, g)) { state.g[d.id] = g; delete state.gu[d.id]; }
+    else delete state.g[d.id];
+  }
+  // ---- the cover and full screen ----
+  // Before his first click in the diagram a cover lies over it: the wheel scrolls the page. A press or the focus anywhere else on the
+  // page puts it back (a key pressed in the frame never reaches the page). A copy refused while he was in the frame is made now
+  function dgLeave(e) {
+    dgEach(function (d) { if (!d.box.contains(e.target)) d.cover.hidden = false; });
+    if (dgCopy) { dgCopy = false; if (!state.validated) copy(true); }
+  }
+  // Full screen: the browser's, for the diagram's whole box; refused or not offered (a frame of a chat's window), that box fills the
+  // page's own window. In a window as tall as its page (a channel) that would be no larger: no button there
+  function dgCanFull(d) { return !!document.fullscreenEnabled && !!d.box.requestFullscreen; }
+  function dgFull(d) {
+    function no() { d.refused = true; d.over = !chan; dgShape(); if (chan) dgPaint(d); }
+    if (d.over) { d.over = false; dgShape(); return; }
+    if (document.fullscreenElement === d.box) { document.exitFullscreen(); return; }
+    d.cover.hidden = true;
+    if (d.refused || !dgCanFull(d)) { no(); return; }
+    try { d.box.requestFullscreen().then(null, no); } catch (e) { no(); }
+  }
+  function dgShape() {
+    var any = false;
+    dgEach(function (d) {
+      var big = d.over || document.fullscreenElement === d.box;
+      any = any || d.over;
+      d.box.classList.toggle("dg-big", big);
+      d.box.classList.toggle("dg-over", d.over);
+      d.full.textContent = big ? S.full_exit : S.full;
+    });
+    document.documentElement.classList.toggle("dg-lock", any);
+  }
+  each(document.querySelectorAll("section.v [data-dg]"), function (box) {
+    var id = box.getAttribute("data-dg"), d = { id: id, box: box, drawing: box.getAttribute("data-drawing"), boxes: [], arrows: [], frame: null, told: "", painted: "",
+      busy: false, again: false, ready: false, asked: false, dead: false, over: false, refused: false, late: 0 };
+    each(box.querySelectorAll("[data-dg-box]"), function (li) {
+      var x = li.dataset;
+      d.boxes.push([x.id, li.firstChild && li.firstChild.nodeType === 3 ? li.firstChild.data : "", x.shape, x.colour, +x.x, +x.y, +x.w, +x.h]);
+      each(li.querySelectorAll("[data-dg-arrow]"), function (a) { d.arrows.push([x.id, a.dataset.to, a.dataset.text]); });
+    });
+    d.plain = { b: d.boxes.map(function (b) { return b.slice(0, 3).concat(b.slice(4)); }), a: d.arrows.map(function (a) { return a.slice(); }), l: 0, t: [] };
+    d.was = dgTaken(d.plain);
+    d.head = make("div", "", "", "dg-head");
+    d.back = make("button", id + "-dgback", S.dg_undo);
+    d.full = make("button", id + "-dgfull", S.full);
+    d.stage = make("div", "", "", "dg-stage");
+    d.cover = make("button", "", "", "dg-cover");
+    d.foot = make("div", "", "", "dg-foot");
+    d.says = make("div");
+    d.yours = make("div", "", "", "dg-yours");
+    d.says.setAttribute("role", "status");
+    d.cover.appendChild(make("span", "", S.dg_click));
+    d.head.append(make("p", "", S.dg_hint, "dg-hint"), d.back, d.full);
+    d.stage.appendChild(d.cover);
+    d.foot.append(d.says, d.yours);
+    box.prepend(d.head, d.stage);
+    box.append(d.foot);
+    box.classList.add("dgon");
+    d.back.addEventListener("click", function () { dgBack(d); });
+    d.full.addEventListener("click", function () { dgFull(d); });
+    d.cover.addEventListener("click", function () { d.cover.hidden = true; if (d.frame) d.frame.focus(); });
+    DGS[id] = d;
+  });
+  if (Object.keys(DGS).length) {
+    state.g = {};
+    state.gu = {};
+    state.dw = {};
+    dgEach(function (d) { state.dw[d.id] = d.drawing; });
+    addEventListener("message", dgHear);
+    document.addEventListener("pointerdown", dgLeave, true);
+    document.addEventListener("focusin", dgLeave, true);
+    document.addEventListener("fullscreenchange", dgShape);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") dgEach(function (d) { if (d.over) dgFull(d); }); });
+  }
+
   // ---- what a state says: no screen below, until paint ----
   function ans(s, q) { return s.a[q.id] || {}; }
   // A question depends on ONE other question, and build refuses a cycle: this recursion ends.
@@ -1045,7 +1465,12 @@ __BODY__
     // an item: after the questions, before the comments; its document keeps the verdict (`choice`), the words and (Pass 96)
     // his press (`press`: a comment holding « Corriger » over « Ok » leaves it `ok`)
     // (planning) an item to look at only writes neither
-    byNum(VS).forEach(function (v) { if (!v.info) out.push({ id: v.id, line: vline(s, v), choice: verdict(s, v), note: ans(s, v).note || "", press: pressOf(s, v) }); });
+    // a diagram's version of his (`diagram`: the text its own line gives, "" none)
+    byNum(VS).forEach(function (v) {
+      if (v.info) return;
+      out.push({ id: v.id, line: vline(s, v), choice: verdict(s, v), note: ans(s, v).note || "", press: pressOf(s, v) });
+      if (DGS[v.id]) out[out.length - 1].diagram = dgSent(s, DGS[v.id]);
+    });
     // a comment's note holds what the page needs to set it again (its mark, its list line)
     comments(s).forEach(function (it) { out.push({ id: it.id, line: cline(it.id, s.c[it.id]), choice: "", note: JSON.stringify(s.c[it.id]) }); });
     byNum(DS).forEach(function (d) {
@@ -1062,7 +1487,9 @@ __BODY__
   // refuses a text of another job, or of another version that would change its file; the documents carry fp, seed and job.
   function dump(s) {
     var id = "page-id fp=" + FP + " seed=" + (SEED || "-") + (JOB ? " job=" + JOB : "") + byNum(VS).map(function (v) { return " " + v.id + "=" + v.fp; }).join("");
-    return items(s).map(function (it) { return it.line; }).filter(Boolean).concat([id]).join("\n");
+    // his version of a diagram: a line of its own, right after its item's
+    return items(s).map(function (it) { return it.diagram ? it.line + "\n" + it.id + " " + S.w_diagram + S.colon + it.diagram : it.line; })
+      .filter(Boolean).concat([id]).join("\n");
   }
   function fresh(s, q) { return FRESH[s.nb[q.id]] || ""; }
   // A decided question of an earlier round shows one line until the owner unfolds it; it is never an open item.
@@ -1264,6 +1691,7 @@ __BODY__
         // and words go, it is ticked again (Pass 32, audit 2026-11-08 c A-001)
         DS.forEach(function (d) { if (!raw.df || typeof raw.df !== "object" || raw.df[d.id] !== d.fp) delete state.d[d.id]; });
       }
+      dgKept(raw);
       // (planning) the folder built again with « Pour information » put on an item or taken away, its data the same: a stamp covers
       // what its page asked, so it goes, no line said; a state kept before `info` stands for a page with no item to look at only
       if ((raw.info || "") !== INFO) state.validated = "";
@@ -1327,6 +1755,9 @@ __BODY__
     items(s).forEach(function (it) {
       out[it.id.toLowerCase()] = { q: it.id, choice: it.choice, note: it.note, line: it.line, fp: FP, seed: SEED, job: JOB };
       if (it.press) out[it.id.toLowerCase()].press = it.press;  // (Pass 96) an item's: his press
+      // a diagram's: his version (the copied line's own text), the drawing it answers; `kept`: his version while the editor fails
+      if (DGS[it.id]) Object.assign(out[it.id.toLowerCase()], { diagram: it.diagram, drawing: DGS[it.id].drawing,
+        kept: DGS[it.id].dead && s.g[it.id] ? JSON.stringify(s.g[it.id]) : "" });
     });
     if (s.validated) out.valide.lines = listed(s.vl || {});
     return out;
@@ -1334,7 +1765,10 @@ __BODY__
   // every document's non-empty line but the stamp's, by id: what a validation set now would approve
   function shown(s) {
     var lines = {};
-    items(s).forEach(function (it) { if (it.id !== "valide" && it.line) lines[it.id] = it.line; });
+    items(s).forEach(function (it) {
+      if (it.id !== "valide" && it.line) lines[it.id] = it.line;
+      if (it.diagram) lines[it.id + " diagram"] = it.diagram;
+    });
     return listed(lines);
   }
   // (planning) the items among those lines: each one to validate writes its line, one to look at only none
@@ -1414,11 +1848,13 @@ __BODY__
   // deleted; one whose id is an item here is written over.
   function attach(ns) {
     return ns.collection("answers").get().then(function (snap) {
-      var mine = {}, all = bodies(state);
+      var mine = {}, all = bodies(state), redrawn = false;
       db = ns;
       snap.docs.forEach(function (d) {
-        var v = d.data() || {};
-        if (v.fp === FP && v.seed === SEED && (v.job || "") === JOB && (all[d.id] || /^c\d+$/.test(d.id))) mine[d.id] = v;
+        var v = d.data() || {}, own = v.fp === FP && v.seed === SEED && (v.job || "") === JOB && (all[d.id] || /^c\d+$/.test(d.id));
+        // (a diagram) answered on another drawing of the same questions: not taken in, written over, and the stamp goes
+        if (own && DGS[v.q] && v.drawing !== DGS[v.q].drawing) redrawn = true;
+        else if (own) mine[d.id] = v;
         else if (!all[d.id]) db.doc("answers/" + d.id).delete().then(null, function () { failed[d.id] = 1; status(); });
       });
       if (Object.keys(mine).length) from(mine);
@@ -1427,32 +1863,41 @@ __BODY__
       // device; an answer written beside a stored stamp after its refused removal or by another device; a page built
       // before Pass 52, no list: said so, not « Réponses modifiées », Pass 53) and it is dropped as after any change, its
       // removal going out first (stampFirst())
-      if (state.validated && JSON.stringify(listed(state.vl || {})) !== JSON.stringify(shown(state))) {
-        staleStamp = state.validated; staleWhy = state.vl ? "Réponses" : "Page"; state.validated = "";
+      if (state.validated && (redrawn || JSON.stringify(listed(state.vl || {})) !== JSON.stringify(shown(state)))) {
+        staleStamp = state.validated; staleWhy = state.vl && !redrawn ? "Réponses" : "Page"; state.validated = "";
         store();
       }
+      dgForget();
       Object.keys(mine).forEach(function (id) {
         var v = mine[id], body = { q: v.q, choice: v.choice, note: v.note, line: v.line, fp: v.fp, seed: v.seed, job: JOB };
         if (typeof v.press === "string") body.press = v.press;  // an item's press (Pass 96)
+        ["diagram", "drawing", "kept"].forEach(function (k) { if (typeof v[k] === "string") body[k] = v[k]; });  // a diagram's
         if (v.lines && typeof v.lines === "object") body.lines = listed(v.lines);  // a validation's list (Pass 52)
         known[id] = JSON.stringify(body);
       });
       dbState = "on";
       sync();
       paint();
+      dgShow();
+      // an editor opened before they arrived (dgLate) gets his version, but where he already changed something in it
+      dgEach(function (d) { if (d.frame && d.told && !d.edited && dgHeld(d) !== d.told) dgSend(d); });
     });
   }
   function from(docs) {
     Object.keys(docs).forEach(function (id) {
       var v = docs[id], q = byId[v.q], choice = String(v.choice || ""), note = String(v.note || "");
-      if (mark[v.q]) return;
+      // (a diagram) his verdict or his words alone given meanwhile: they stand, and the diagram of his that document holds is taken in
+      if (mark[v.q]) { if (DGS[v.q] && !DGS[v.q].edited && (v.diagram || v.kept)) dgGiven(DGS[v.q], v.diagram || v.kept); return; }
       if (q) {
         state.a[q.id] = { choice: choice, note: note };
         if (choice || flat(note)) delete state.nb[q.id];
       }
       // (Pass 96) an item: his press (`press`); a document written before Pass 96 has none: its `choice`, the verdict that
       // page showed, reads as his press
-      else if (vById[v.q]) state.a[v.q] = { choice: (typeof v.press === "string" ? v.press : choice) === "fix" ? "fix" : "ok", note: note };
+      else if (vById[v.q]) {
+        state.a[v.q] = { choice: (typeof v.press === "string" ? v.press : choice) === "fix" ? "fix" : "ok", note: note };
+        if (DGS[v.q]) dgGiven(DGS[v.q], v.diagram || v.kept);
+      }
       else if (v.q === "remarque") state.remark = note;
       else if (/^C\d+$/.test(v.q)) { try { adopt(state, v.q, JSON.parse(note)); } catch (e) { /* not a note this page wrote */ } }
       else if (v.q !== "valide") state.d[v.q] = { off: !!choice, note: note };
@@ -1510,7 +1955,9 @@ __BODY__
   // Every change of an answer: the stamp of an earlier validation no longer describes the answers. (Pass 65 C3) as
   // « Valider » copied, the stamp dropped copies the text again, now with no VALIDÉ line (as the undo does), quietly: the
   // red « validez à nouveau » line is all he sees, the clipboard refused or not; every caller is his gesture.
-  function changed() {
+  // `inside`: made in a diagram's frame, where he may still be typing: the browser's own copy command, which takes the keyboard for
+  // a moment, waits for his next press on the page (dgLeave())
+  function changed(inside) {
     var was = state.validated;
     if (state.validated) { staleStamp = state.validated; staleWhy = "Réponses"; state.validated = ""; }
     touched = true;
@@ -1518,7 +1965,8 @@ __BODY__
     store();
     sync();
     paint();
-    if (was) copy(true);
+    if (was && inside) Promise.resolve().then(function () { return navigator.clipboard.writeText($("dump").value); }).then(null, function () { dgCopy = true; });
+    else if (was) copy(true);
   }
 
   // ---- the screen ----
@@ -1551,6 +1999,7 @@ __BODY__
       if (first) { byScript[first.id] = 1; foldOf(first).open = true; }
     }
     Object.keys(SITES).forEach(refresh);
+    dgShow();
     lookOpen();
   }
   // (real-use 2026-12-18) after an answer on card `id`: the next card to deal with of its tab opens, the page held still
@@ -1689,6 +2138,7 @@ __BODY__
     pins();
     paintNotes();
     Object.keys(PLANS).forEach(function (id) { drawPlan(PLANS[id]); });
+    dgEach(dgPaint);
     if (atEntry) entryNotes();
     paintLast();
   }
@@ -1701,7 +2151,7 @@ __BODY__
   // definition is an attribute, never text.
   // An item's text is blocks too; its « À vérifier » row is the writer's note to the owner, not the text he validates.
   var BLOCK = "p, li:not(.d), dd, td, th, pre, blockquote, h3.sub, .opt:not(.alt) .txt, .fx, .why";
-  var PAGEWORDS = ".prev, .mootline, .hint, #own > p, .eff, .reco, sup, .v dl, .pichint, .pic, .player, .sitebar, .stage, .verdict, .chgline, .plan";
+  var PAGEWORDS = ".prev, .mootline, .hint, #own > p, .eff, .reco, sup, .v dl, .pichint, .pic, .player, .sitebar, .stage, .verdict, .chgline, .plan, [data-dg]";
   function blockOf(node) {
     var el = node && (node.nodeType === 1 ? node : node.parentElement), b;
     if (!el || el.closest(PAGEWORDS)) return null;
@@ -2225,8 +2675,9 @@ __BODY__
     if (t.hasAttribute("data-to")) show(+t.getAttribute("data-to"), true);
     // (Pass 63, C1) one click validates; the text is then copied (owner 2026-11-30: on every page): after the paint that
     // writes VALIDÉ into it, in the click's own task (the clipboard needs the click)
-    if (t.closest("#copyit")) copyNow();
-    if (t.id === "validate") {
+    // (a diagram) once its editor has said his last gesture (dgSettled(): on a page with none, at once, in this very task)
+    if (t.closest("#copyit")) dgSettled(copyNow);
+    if (t.id === "validate") dgSettled(function () {
       justDone = {};
       state.validated = stamp(new Date());
       state.vl = shown(state);  // the lines this validation approves, kept with it (Pass 52)
@@ -2237,7 +2688,7 @@ __BODY__
       sync();
       paint();
       if (chan) hand(); else copy();
-    }
+    });
     // (Pass 63, C2) the stamp taken back as a changed answer takes it, with no red line; on Claude the `valide` document
     // is written empty, before the others (stampFirst()); as « Valider » copied, the text is copied again, now with no
     // VALIDÉ line, so no paste after the undo reads as validated (owner, MANUAL-1)
@@ -2967,6 +3418,7 @@ __BODY__
     fold.addEventListener("toggle", function () {
       if (!fold.open && VIDS[q.id]) VIDS[q.id].pause();  // a folded card's video never plays on
       if (fold.open && SITES[q.id]) refresh(q.id);  // a web page's frame laid out at last: its height, its pins
+      if (fold.open && DGS[q.id]) dgShow();  // a diagram's card on screen: its editor starts
       // (Pass 69) any card opened, by any gesture (its title, a link), is opened for good on this device; (review F1) one
       // the page opened, once on screen
       if (!fold.open) delete byScript[q.id];
@@ -2986,12 +3438,13 @@ __BODY__
   show(first ? TABS.indexOf(first) + 1 : 1);
   if (dbState === "wait") {
     dbLate = setTimeout(function () { if (dbState === "wait") { dbSlow = true; status(); } }, LATE_MS);
+    setTimeout(function () { dgLate = true; dgOpen(); }, LATE_MS);
     Promise.resolve().then(function () { return window.claude.use("db"); }).then(function (ns) {
       clearTimeout(dbLate);
       dbSlow = false;
-      if (!ns) { dbState = "off"; status(); return; }
+      if (!ns) { dbState = "off"; status(); dgOpen(); return; }
       return attach(ns);
-    }).then(null, function () { clearTimeout(dbLate); dbSlow = false; db = null; dbState = "fail"; status(); });
+    }).then(null, function () { clearTimeout(dbLate); dbSlow = false; db = null; dbState = "fail"; status(); dgOpen(); });
   }
   if (chan && chan.ready) chan.ready();
 })();

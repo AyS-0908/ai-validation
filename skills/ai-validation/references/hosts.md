@@ -8,6 +8,7 @@ Read when `SKILL.md` § 4 sends you here: your app's own way to open the page an
 - Claude desktop app: never a `file:///` link; one clicked there opens a preview where the form cannot be used. Never its browser pane either: a page served there runs, but « Valider » cannot copy his answers (checked 2026-12-20).
 - ChatGPT desktop app (Codex): the clickable Markdown link first, the `page:` path with `/`, no `file://`: `[Open the validation page](C:/Project/validation/choices/page.html)`.
 - Your commands run in a cloud sandbox, not on his PC (Claude Desktop's chat, a web app; the page sits in this session's own folder): hand `page.html` as a file to download; he opens the downloaded file by double-click; then the same steps, the paste back included.
+- A page holding a diagram opens by these same ways: its editor is inside the file and loads nothing. On Claude it is never drawn in the chat: the artifact (`SKILL.md` § 4), or, no artifact tool listed, the way above that fits.
 
 ## Handing his answers back
 

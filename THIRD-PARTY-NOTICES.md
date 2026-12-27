@@ -1176,3 +1176,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+The diagram editor (`skills/ai-validation/scripts/diagram_kit.js`) contains other packages: their licences are in `skills/ai-validation/scripts/diagram_kit.notices.txt`.

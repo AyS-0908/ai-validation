@@ -1,6 +1,6 @@
 # Questions file - grammar
 
-Read §§ 1-4 in one read, from the top down to the heading `## 5.` (no search first), before writing `<project>\validation\<slug>\questions.md`; § 5 or § 6 when `build` prints a `FAIL` or a `note` line; § 9 to know what `read` writes. An item to validate: `references/items.md` (a planning: `references/planning.md`); a comment line: `references/comments.md`. Checked by `build` (`SKILL.md` § 3); the owner's answers are written into it by `read` (§ 9).
+Read §§ 1-4 in one read, from the top down to the heading `## 5.` (no search first), before writing `<project>\validation\<slug>\questions.md`; § 5 or § 6 when `build` prints a `FAIL` or a `note` line; § 9 to know what `read` writes. An item to validate: `references/items.md` (a planning: `references/planning.md`; a diagram: `references/diagram.md`); a comment line: `references/comments.md`. Checked by `build` (`SKILL.md` § 3); the owner's answers are written into it by `read` (§ 9).
 
 ## 1. Shape of the file
 
@@ -57,6 +57,7 @@ The words in bold (`Aujourd'hui`, `Choix A`, `Mon conseil`...), the two section 
 | `texte` (a comment's anchor) | `text` |
 | `(à 0:05` (a comment's second) | `(at 0:05` |
 | `(entrée <id>)` (a comment's entry of a planning) | `(entry <id>)` |
+| `schéma` (the line of a diagram he changed) | `diagram` |
 
 From `par défaut` down, with `VALIDÉ` and `ENVOYÉ`: the words of the pasted text (`SKILL.md` § 4). `read` takes them in either column, and writes this file's words (§ 9).
 
@@ -196,7 +197,7 @@ This file as the page shows it: `references/page.md`, read when explaining or ma
 
 ## 9. What `read` writes
 
-`read --paste` (`SKILL.md` § 5) writes the owner's answers into this file, and nothing else (nothing under an item shown for information; nothing at all in a file with nothing to validate):
+`read --paste` (`SKILL.md` § 5) writes the owner's answers into this file, and nothing else but the last bullet's files (nothing under an item shown for information; nothing at all in a file with nothing to validate):
 
 - `> - **Votre décision :** <answer>` under each question: the line's quote mark, bullet and label are kept as written; `<answer>` is what follows `Qnn : ` in the pasted text (`B — <words>`, `par défaut A`, `pas clair — <words>`, `sans objet (Q02 ≠ A)`...); left empty when the text has no line for the question. On a question marked `Plusieurs réponses`, `X` may be several letters in alphabetical order, joined by `, ` (`A, C — <words>`, `par défaut A, C`); `read` refuses a list on any other question, and a letter written twice or out of order.
 - A reopened question that gets an answer: its `Votre réponse précédente` is emptied (its label line stays, the lines its value ran on to go, as for any value `read` replaces), or the file would break rule 13. With no line for it, the earlier answer stays: the question is still open.
@@ -205,8 +206,9 @@ This file as the page shows it: `references/page.md`, read when explaining or ma
 - `VALIDÉ <YYYY-MM-DD> <HH:MM>` alone on the line after the first `# ` title (on line 1 when the file has no title), when the pasted text holds it and its `page-id` line, or when it ends on the `chat-id` line `confirm` prints (`read` writes the time of the reading).
 - `> - **Votre verdict :** <verdict>` under each item to validate (§ 11), as `Votre décision` is written: `<verdict>` is what follows `Vnn : ` in the pasted text (`bon pour moi` only with its `page-id` or `chat-id` line); left empty when the text has no line for the item.
 - Right under a `Votre verdict` it fills, `> - **Empreinte :** <16 hexadecimal digits>` (the verdict line's own quote mark and bullet): the item's own fingerprint (§ 11), so that a later `build` takes `bon pour moi` only for that version of the item. The verdict line itself stays whole.
+- A diagram he changed on the page: with its `Votre verdict`, his version in the place of its data file; the file as it was and his version are first kept in `seen\`, as `<Vnn>.before-<k>.json` and `<Vnn>.his-<k>.json`.
 
-Each `read` first removes what an earlier one wrote (those values and cells, the `**Votre décision :**` lines right under the own decisions, a `VALIDÉ` line right after the title, every `Empreinte` line of an item), then writes again: never stacked. An earlier answer it emptied is not restored. Every other line keeps its bytes and its own line end; an added line takes the file's first line end; a byte-order mark stays. A text copied again from the page that was read is then refused when it would change the file (`SKILL.md` § 5); a page built after `read` starts from the answers written in the file (`references/page.md`).
+Each `read` first removes what an earlier one wrote (those values and cells, the `**Votre décision :**` lines right under the own decisions, a `VALIDÉ` line right after the title, every `Empreinte` line of an item), then writes again: never stacked. An earlier answer it emptied is not restored. Every other line keeps its bytes and its own line end; an added line takes the file's first line end; a byte-order mark stays. A text copied again from the page that was read is then refused when it would change the file (`SKILL.md` § 5), but for a diagram he changed again there, his other answers the same, while its data file is still the version his last text left; a page built after `read` starts from the answers written in the file (`references/page.md`).
 
 ## 10. Comment lines
 
@@ -214,4 +216,4 @@ Each `read` first removes what an earlier one wrote (those values and cells, the
 
 ## 11. Items to validate
 
-`references/items.md`: read before writing an item (a text, image, video, sound or web page he approves as written). A planning, to approve or only to look at: `references/planning.md`.
+`references/items.md`: read before writing an item (a text, image, video, sound or web page he approves as written). A planning, to approve or only to look at: `references/planning.md`. A diagram: `references/diagram.md`.
