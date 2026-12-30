@@ -46,8 +46,9 @@ const TOOLS = {
 const VIEW = { width: 1440, height: 860 }, AT = 20, FRAME = { width: 1400, height: 800 };
 const NAMED = process.env.AI_VALIDATION_BROWSER;
 const CANDIDATES = NAMED ? [NAMED] : [
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  // Chrome first: in a new profile Edge signs in to the Windows account by itself and copies its passwords and history (2026-12-28)
   'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -97,7 +98,7 @@ const LOAD = { lang: 'fr', boxes: BOXES, arrows: ARROWS, his: null };
 // ---- the browser ----------------------------------------------------------------------------------------------------
 async function launch() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-validation-kit-'));
-  const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
+  const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-sync', '--disable-features=msImplicitSignin,msWindowTabManagerPublic,msEdgeStartupBoost',
     '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-component-update',
     '--hide-scrollbars', '--mute-audio', '--force-device-scale-factor=1', '--host-resolver-rules=MAP * ~NOTFOUND', 'about:blank'], { stdio: 'ignore' });
   const portFile = path.join(profile, 'DevToolsActivePort');

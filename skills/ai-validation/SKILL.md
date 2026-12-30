@@ -30,7 +30,7 @@ description: >-
 - `validation.id`: written by `build` alone, never by you, never copied into another folder: this validation's identity (the page keeps his answers under it; `read` refuses another one's text). A new `# ` title gets a new one (a `build` note says so); the earlier title put back brings back the earlier validation. To restart from zero, move the folder aside; never delete his answers.
 - `answers.txt`: the page's copied text or his chat reply (§ 3), saved by you, or written by `read --db`.
 - `answers\<id>.json` or `answers.jsonl`: on Claude, the database export (`references/claude-artifact.md`).
-- `seen\<Vnn><ext>`: written by `read` alone: a copy of each text item as he last read it; the next `build` marks what changed since. `seen\<Vnn>.before-<k>.json`, `seen\<Vnn>.his-<k>.json`: every version of a diagram he changed, never yours to touch (`references/diagram.md` § 3).
+- `seen\<Vnn><ext>`: written by `read` alone, from a page's text or his reply to `confirm`: a copy of each text item as he last read it; the next `build` or `confirm` marks what changed since. `seen\<Vnn>.before-<k>.json`, `seen\<Vnn>.his-<k>.json`: every version of a diagram he changed, never yours to touch (`references/diagram.md` § 3).
 
 The project's `AGENTS.md` does not name `validation\` → propose this line under its `## File scope`, added only on the owner's yes: « `validation\`: the owner's detailed validations (skill `ai-validation`), one folder per calling stage. » No `AGENTS.md` → propose nothing.
 
@@ -47,7 +47,7 @@ The project's `AGENTS.md` does not name `validation\` → propose this line unde
 A later round: IF the stage asks again after `read` → edit the SAME `questions.md`, THEN `build` again:
 
 - IF a question is decided → keep its `Votre décision` exactly as `read` wrote it.
-- IF it is asked again → move its value to a `Votre réponse précédente :` line just above an empty `Votre décision`, and re-explain what was unclear:
+- IF it is asked again on a page → move its value to a `Votre réponse précédente :` line just above an empty `Votre décision`, and re-explain what was unclear (in the chat, `CONFIRM:` in § 3: leave « pas clair » where it is, explain again in the message):
 
 ```
 > - **Votre réponse précédente :** B
@@ -65,7 +65,7 @@ Run `route` first, from this skill's folder (another working directory → give 
 |---|---|
 | nothing | it decides, as below |
 | a page | ignore it: the page |
-| the chat | `CONFIRM:` as below. `PAGE:` for a round holding an item → the page all the same, with one line in his language (a document is approved on the page the first time, or when the round brings something new; a planning, even only looked at, and a diagram show on the page alone; questions alone may go to the chat). Any other `PAGE:` → the chat |
+| the chat | `CONFIRM:` as below. `PAGE:` for a round holding an item → the page all the same, with one line in his language (a document is approved on the page the first time; an image, video, sound, web page, planning, even only looked at, and a diagram show on the page alone; questions alone may go to the chat). Any other `PAGE:` → the chat |
 
 ```
 python -B scripts/validation.py route <validation folder>
@@ -73,7 +73,7 @@ python -B scripts/validation.py route <validation folder>
 
 - Its next lines are `build`'s `jargon`, `planning Vnn:`, `diagram Vnn:` and `note` lines (below). The page → § 4, whose row runs `build`, once. The window listed there (its tool builds) → first fix each `jargon` and `note` line, `route` again until none.
 - `CHAT: …` → no page; ONE chat message: each question it names, advised choice first, worded as grammar § 3 says; the own decisions as one list he may untick. His answer naming no choice of its question (a typo, two readings) → ask it back in one line; never pick one, even as `[ASSUMED]`. His reply → `answers.txt` as § 4's lines: one per question he answered or accepted, every decided one restated `Qnn : <its Votre décision>`, `Dnn : décoché` per unticked one; no `VALIDÉ`, no `page-id`. Then § 5 `read --paste`: his reply is the plain yes its `draft:` line asks.
-- `CONFIRM: …` (a later round where you only applied his corrections to text items) → no page: `references/confirm.md`.
+- `CONFIRM: …` (once he answered: his corrections applied, his questions still open, however many) → no page: `references/confirm.md`. After his answers, `PAGE:` names what the chat cannot show; `not corrected since` on it is no page but your correction still to make (already made: `references/confirm.md`).
 - Exit 1 or 2: as `build`'s. Criteria: `scripts/criteria.json`, changed only on his word.
 
 `build`, as § 4's row says (bare, `--open` or `--chat`):
@@ -186,11 +186,18 @@ The decision lines, each kind in id order:
 | `Dnn: kept` | his own-decision box stayed ticked |
 | `Dnn: open — décoché` / `Dnn: open — décoché: <words>` | he wants it discussed |
 | `remark: <words>` | his general remark; absent when he wrote none |
-| `draft: <why>` | just above `validated: no`, when the text came with no `page-id` line or `read` left its `VALIDÉ` out |
+| `draft: <why>` | just above the last line, when the text came with no `page-id` line or `read` left its `VALIDÉ` out; its end says what to do next |
 | `validated: <date> <time>` / `validated: no` | his `Valider`, or none |
 | `sent: <date> <time>` / `sent: no` | in its place with nothing to validate: he sent his comments, approving nothing, or did not send them: `references/planning.md` § 4 |
 
 These lines are the same in both languages: an English text prints `decided autre`, `open — pas clair`, `open — décoché`, `(à 0:05`, `(entrée ` and the anchor `texte` too.
+
+He answers a page by typing in the chat (« V1-01 est trop long », « Q1-02 pas clair », « tout est ok »; two readings → ask it back), or validates it after that:
+
+1. Before you correct or explain anything: his words → `answers.txt`, as `CHAT:` in § 3 (a document: `Vnn : à corriger — <his words>`, a general remark on one too), then `read --paste`. It never records a typed « bon pour moi »: a document is approved by « Valider » or through `confirm`.
+2. Tell him not to validate the page still open any more; nothing was recorded (« tout est ok ») → its « Valider » still counts, or `confirm` when he prefers the chat: the `draft:` line says which.
+3. Correct, then `route`, and obey its first line (§ 3).
+4. His page's text refused with lines « that page says … » → nothing of it is taken. Ask him once, in the chat, about each question and each correction among them (a « pas clair » one explained and asked by itself, never inside a yes to all); his reply as in 1, then `route`: a document he approved there is shown to him again by what it says.
 
 Rules for the calling skill on these lines:
 

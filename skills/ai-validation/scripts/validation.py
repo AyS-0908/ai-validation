@@ -392,7 +392,7 @@ def parse(text):
     voc = VOCAB[lang]
     doc = {"questions": [], "items": [], "decisions": [], "rows": [], "rulings": {}, "names": {}, "stray": [], "untitled": [], "bad_bullets": [],
            "outside": [], "own_line": None, "register_line": None, "last_line": last, "title": None,
-           "title_line": None, "stamp": None, "flow": [], "heads": [], "leads": {}, "glossary": [], "gloss_bad": [],
+           "title_line": None, "stamp": None, "typed": None, "flow": [], "heads": [], "leads": {}, "glossary": [], "gloss_bad": [],
            "lang": lang, "ruling_col": None}
     block = []      # the quote block being read: (line number, text, inside a fenced block)
     fence = None    # (marker character, opened inside a quote block)
@@ -408,6 +408,10 @@ def parse(text):
         stamp = voc.stamp_re.match(raw.rstrip()) if n - 1 == (doc["title_line"] or 0) else None  # line 1 with no title: write_back()
         if stamp:
             doc["stamp"] = stamp.group(1)
+            continue
+        typed = TYPED_RE.match(raw.rstrip()) if n - 1 == (doc["title_line"] or 0) else None  # (O34) in the place of the stamp
+        if typed:
+            doc["typed"] = typed.group(1)
             continue
         quote = QUOTE_RE.match(raw)
         if fence and fence[1] and not quote:
@@ -3317,12 +3321,12 @@ def second_round(doc):
     items += [[d["id"], d["answer"] or ""] for d in doc["decisions"]]
     if doc["items"]:  # an item's verdict is an answer in the file; a file with no item keeps its seed
         items += [[v["id"], v["verdict"]] for v in doc["items"]]
-    filled = bool(doc["stamp"]) or any(v for item in items for v in item[1:])
+    filled = bool(doc["stamp"] or doc["typed"]) or any(v for item in items for v in item[1:])
     for q in doc["questions"]:
         q["flag"] = 0
         if filled and not q["seen"]["votre decision"]["value"]:
             q["flag"] = 3 if q["prev"] else 4 if doc["rulings"].get(q["id"], "").casefold() == "pending" else 0
-    seed = hashlib.sha256(json.dumps([items, doc["stamp"]], ensure_ascii=False).encode("utf-8")).hexdigest()[:16] if filled else ""
+    seed = hashlib.sha256(json.dumps([items, doc["stamp"]] + [doc["typed"]] * bool(doc["typed"]), ensure_ascii=False).encode("utf-8")).hexdigest()[:16] if filled else ""
     if not doc["stamp"]:
         return seed, ""
     counts = [sum(1 for q in doc["questions"] if q["flag"] == f) for f in (3, 4)]
@@ -3879,25 +3883,54 @@ def moot_ids(doc):
             if q["depends"] and settled(seed[q["depends"][0]]) and not dep_met(q["depends"], *seed[q["depends"][0]][:2])}
 
 
-def correction_of(doc):
-    """(O22, owner 2026-12-19) Whether this round only shows him the corrections the AI applied to text items he already read:
-    a correction round, confirmed in the chat (SKILL.md § 3). -> {"is": bool, "elements": [{"id": "Vnn", "asked": bool}],
-    "page": [the reasons it is no correction round, the page then], "skip": ["Vnn"]}. Per item, in id order: approved on this
-    very version (approved()) -> `skip` (not shown again, counts for nothing); an image, video, sound or web page -> a page
-    (Q4); a planning, to validate or looked at only, or a diagram -> a page; a text item with no seen\\ copy -> a page (a document he never read); no verdict on it -> a page; its `Empreinte`
-    equal to its fingerprint now (not approved: « à corriger » on this version) -> a page (not corrected yet); else an
-    element, `asked` False when he had approved an earlier version (`stale`: « ⚠️ non demandé »). The round: an earlier
-    `read` in the file (its `VALIDÉ` or an `Empreinte`), an item, no page reason, fewer brand-new questions (register
-    `pending`; reopened ones count for nothing: Q3 A) than criteria()'s `questions`, fewer `irréversible` choices on the
-    questions to answer than its `irreversible`."""
-    voc, bar = VOCAB[doc.get("lang", "fr")], criteria()
-    second_round(doc)  # each question's flag: 4 = brand-new
-    elements, reasons, skip = [], [], []
+CHAT_ITEM_WORDS = 500  # (O34) about one page: a text he has no kept copy of, past this, is shown on the page, never in the chat
+PAGE_HEAD_RE = re.compile(r'^<body data-fp="([0-9a-f]{16})" data-seed="([0-9a-f]{16}|)" data-job="([0-9a-f]{16})"', re.M)
+PAGE_ITEM_RE = re.compile(r'^<section class="v" id="v-(V[0-9]+)" data-item="\1" data-vfp="[0-9a-f]{16}"', re.M)
+
+
+def page_there(base, doc):
+    """(O34) The page standing in the folder, when it is this validation's -> (its fp, its seed, the ids of its items), else None."""
+    job = job_of(base)
+    try:
+        with open(os.path.join(base, PAGE_NAME), encoding="utf-8") as f:
+            built = f.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+    head = PAGE_HEAD_RE.search(built)
+    if not job or not head or head.group(3) != job[0] or job[1] != (doc["title"] or ""):
+        return None
+    return head.group(1), head.group(2), set(PAGE_ITEM_RE.findall(built))
+
+
+def answered_before(doc):
+    """(O34) Whether the file holds something he said: `VALIDÉ`, the line of his typed words, an `Empreinte`, an earlier answer, or an
+    answer `read` wrote (the register row of a question it has not read yet still says `pending`)."""
+    return bool(doc["stamp"] or doc["typed"] or any(ITEM_MARK in v["seen"] for v in doc["items"])
+                or any(q["prev"] or q["seed"] and doc["rulings"].get(q["id"], "").casefold() != "pending" for q in doc["questions"]))
+
+
+def last_read(v):
+    """(O34) The copy of a text as he last read it, or None: none was kept, or he gave no verdict on it then."""
+    return v.get("was") if v["verdict"] else None
+
+
+def correction_of(doc, base=None):
+    """(O22; O34, owner 2026-12-29) What is left to do after his answers, and where. -> {"is": the chat (`route` says CONFIRM), "chat":
+    `confirm` can show it, "elements": [{"id": "Vnn", "asked": bool}], "page": [the reasons it is not the chat], "skip": ["Vnn"]}. Per
+    item, in id order: approved on this very version (approved()) -> `skip`, not shown again. A page for: an item looked at only, a
+    planning, a diagram, an image, video, sound or web page; a text with no verdict that the page built in `base` does not hold; a long
+    one (CHAT_ITEM_WORDS) with no copy of what he read. Any other text is an element, `asked` False when he had approved an earlier
+    version (« ⚠️ non demandé »). Never how many questions nor which choices: criteria() judges a first round only (route()).
+    Two reasons stop `route`, never `confirm`: « à corriger » on this very version (correct it first), and no answer yet, his page
+    there (he prefers the chat to a click)."""
+    voc, there = VOCAB[doc.get("lang", "fr")], page_there(base, doc) if base else None
+    elements, reasons, soft, skip = [], [], 0, []
     for v in sorted(doc["items"], key=lambda v: number(v["id"])):
         vid = v["id"]
         said = voc.verdict_re.match(unicodedata.normalize("NFC", v["verdict"])) if v["verdict"] else None
         mark = v["seen"].get(ITEM_MARK)
         mark = mark["value"].strip().strip("`").strip() if mark else ""
+        words = len((v["text"] or "").split())
         if approved(v):
             skip.append(vid)
         elif v["info"]:
@@ -3908,26 +3941,19 @@ def correction_of(doc):
             reasons.append(f"{vid}: a diagram")
         elif v["text"] is None:
             reasons.append(f"{vid}: an image, video, sound or web page")
-        elif v.get("was") is None:
+        elif not said and (not there or vid not in there[2]):
             reasons.append(f"{vid}: a document he never read")
-        elif not said:
-            reasons.append(f"{vid}: no verdict given on it yet")
-        elif mark == v["fp"]:
-            reasons.append(f"{vid}: not corrected since « {voc.fix} »")
+        elif last_read(v) is None and words > CHAT_ITEM_WORDS:
+            reasons.append(f"{vid}: {words} words, and no copy of what he read of it (in the chat up to {CHAT_ITEM_WORDS})")
         else:
             elements.append({"id": vid, "asked": not v.get("stale")})
-    new = sum(1 for q in doc["questions"] if q.get("flag") == 4)
-    if new >= bar["questions"]:
-        reasons.append(f"{new} new question(s) (a page from {bar['questions']})")
-    marked = [f"{q['id']} {f['letter']}" for q in to_answer(doc) for f in q["choices"] if f["irreversible"]]
-    if len(marked) >= bar["irreversible"]:
-        reasons.append(f"{len(marked)} choice(s) tagged {voc.irreversible_word}: {', '.join(marked)} "
-                       f"(a page from {bar['irreversible']})")
-    if not doc["items"]:
-        reasons.append("no item to confirm")
-    if not reasons and not (doc["stamp"] or any(ITEM_MARK in v["seen"] for v in doc["items"])):
+            if said and mark == v["fp"]:
+                reasons.append(f"{vid}: not corrected since « {voc.fix} »")
+                soft += 1
+    if not answered_before(doc):
         reasons.append("no earlier reading (a first round)")
-    return {"is": not reasons, "elements": elements, "page": reasons, "skip": skip}
+        soft += bool(there)
+    return {"is": not reasons, "chat": len(reasons) == soft, "elements": elements, "page": reasons, "skip": skip}
 
 
 # (O22, owner 2026-12-19, his words Q6 A) a correction round confirmed in the chat: the message `confirm` prints, in the
@@ -3935,9 +3961,13 @@ def correction_of(doc):
 CHAT_WORD = "chat-id"
 CHAT_TEXT = {
     "fr": {"opening": "✏️ J'ai appliqué vos corrections. Répondez par élément : 1 oui, 2 non : <ce qui ne va pas>.",
+           "to_read": "À valider. Répondez par élément : 1 oui, 2 non : <ce qui ne va pas>.", "same": "(texte inchangé depuis votre lecture)",
+           "decided": "Vos décisions, telles que je les ai notées :",
            "not_asked": "⚠️ non demandé", "removed": "(supprimé : {})", "title_only": "(texte inchangé, titre modifié)",
            "answer": "<sa réponse>", "verdict": "<bon pour moi | à corriger — ce qui ne va pas>"},
     "en": {"opening": "✏️ I applied your corrections. Reply per element: 1 yes, 2 no: <what is wrong>.",
+           "to_read": "To validate. Reply per element: 1 yes, 2 no: <what is wrong>.", "same": "(text unchanged since you read it)",
+           "decided": "Your decisions, as I recorded them:",
            "not_asked": "⚠️ not requested", "removed": "(removed: {})", "title_only": "(text unchanged, title changed)",
            "answer": "<his answer>", "verdict": "<approved | to fix — what is wrong>"},
 }
@@ -4131,28 +4161,56 @@ def chat_line(doc, job):
 
 
 def confirm_line(doc, c):
-    """(O22) The one line `route` and `confirm` print for a correction round."""
+    """(O22) The one line `route` and `confirm` print for the round left to the chat; (O34) the irreversible choices still to answer named."""
     ids, todo = [e["id"] for e in c["elements"]], to_answer(doc)
+    marked = [f"{q['id']} {f['letter']}" for q in todo for f in q["choices"] if f["irreversible"]]
     return (f"CONFIRM: {len(ids)} changed item(s) to confirm in the chat" + (f" ({', '.join(ids)})" if ids else "")
-            + f", {len(todo)} question(s) to answer" + (f" ({', '.join(q['id'] for q in todo)})" if todo else ""))
+            + f", {len(todo)} question(s) to answer" + (f" ({', '.join(q['id'] for q in todo)})" if todo else "")
+            + (f", {len(marked)} {VOCAB[doc['lang']].irreversible_word} choice(s): {', '.join(marked)}" if marked else ""))
+
+
+def text_shown(v, lang):
+    """(O34) A text item as the chat shows it: its changes since the copy of what he read (chat_diff()); whole, with no such copy; one
+    line when nothing changed since."""
+    if last_read(v) is None:
+        return v["text"].strip("\n").split("\n")
+    mark = v["seen"].get(ITEM_MARK)
+    same = v["was"] == v["text"] and (not mark or mark["value"].strip().strip("`").strip() == v["fp"])
+    return [CHAT_TEXT[lang]["same"]] if same else chat_diff(v["was"], v["text"], lang)
+
+
+def decided_lines(doc, labels):
+    """(O34, D6) One line per decided question, in id order: its label, its title, his answer with the chosen text as it reads NOW (each
+    one's, for several), the irreversible tag, his own words. None for a question that cannot apply or is still to answer."""
+    lang, moot, out = doc.get("lang", "fr"), moot_ids(doc), []
+    voc = VOCAB[lang]
+    for q in sorted(doc["questions"], key=lambda q: number(q["id"])):
+        if q["id"] in moot or not settled(q["seed"]) or q["seed"][0] == "moot":
+            continue
+        kind, letters, words = q["seed"]
+        texts = {f["letter"]: f["text"] + (f" ({voc.irreversible_word})" if f["irreversible"] else "") for f in q["choices"]}
+        said = voc.other if kind == "autre" else " ; ".join(
+            f"{x}{f' ({voc.default})' if kind == 'default' else ''} — {texts[x]}" for x in letters.split(", "))
+        out.append(f"- {labels[q['id']]} {q['title']}{voc.colon}{said}" + (f" — « {words} »" if words else ""))
+    return out
 
 
 def confirm(folder, whole=None):
-    """(O22) The `confirm` command: build's checking of the folder, then correction_of(). -> (exit code, lines to print);
-    writes nothing. Exit 0: the CONFIRM line, `--- message ---` and the message he reads (the opening, then each changed
-    item numbered `<n>. <label> <title>`, « ⚠️ non demandé » when he had approved it, and its changed passages:
-    chat_diff), `--- answers.txt ---` and the skeleton the AI fills from his reply (questions, items, unticked own decisions
+    """(O22; O34) The `confirm` command: build's checking of the folder, then correction_of(). -> (exit code, lines to print);
+    writes nothing. Exit 0: the CONFIRM line, `--- message ---` and the message he reads (the opening, then each item to
+    approve numbered `<n>. <label> <title>`, « ⚠️ non demandé » when he had approved it, and text_shown(); then his decisions as
+    recorded: decided_lines()), `--- answers.txt ---` and the skeleton the AI fills from his reply (questions, items, unticked own decisions
     as the page's copied text writes them; `<…>` where his answer goes), the `chat-id` line last; CHAT_NOTE is the
     second line, outside both blocks. The message ends on the own decisions still ticked (`Ce que je décide seul :`, one
     `- Dnn — <text>` line each), the list he may untick (final review M3). `whole`
-    (Vnn): that changed item's title line and its whole text, marked (Q1 A). Exit 1: no correction round (a page, § 4), or
-    `whole` names no changed item of it."""
+    (Vnn): that item's title line and its whole text, its changes marked (Q1 A). Exit 1: the page is needed (§ 4), or
+    `whole` names no item of the message."""
     code, out, doc, _, path, _, _ = check(folder)
     if code:
         return code, out
-    c, lang = correction_of(doc), doc.get("lang", "fr")
-    if not c["is"]:
-        return 1, [f"FAIL: no correction round - {'; '.join(c['page'])} - build the page (§ 4)"]
+    c, lang = correction_of(doc, os.path.dirname(path)), doc.get("lang", "fr")
+    if not c["chat"]:
+        return 1, [f"FAIL: the chat cannot show this round - {'; '.join(c['page'])} - build the page (§ 4)"]
     t, labels, voc = CHAT_TEXT[lang], card_labels(doc), VOCAB[lang]
     items = {v["id"]: v for v in doc["items"]}
     heads = {e["id"]: f"{n}. {labels[e['id']]} {items[e['id']]['title']}" + ("" if e["asked"] else f" — {t['not_asked']}")
@@ -4161,10 +4219,16 @@ def confirm(folder, whole=None):
         wid = whole.strip().upper()
         if wid not in heads:
             return 1, [f"FAIL: {wid} is no changed item of this round - expected one of {', '.join(heads) or '(none)'}"]
-        return 0, [heads[wid], ""] + chat_diff(items[wid]["was"], items[wid]["text"], lang, whole=True)
-    message = [t["opening"]] if heads else []
-    for e in c["elements"]:
-        message += ["", heads[e["id"]], ""] + chat_diff(items[e["id"]]["was"], items[e["id"]]["text"], lang)
+        v = items[wid]
+        return 0, [heads[wid], ""] + (chat_diff(v["was"], v["text"], lang, whole=True) if last_read(v) is not None and v["was"] != v["text"]
+                                      else v["text"].strip("\n").split("\n"))
+    shown = {vid: text_shown(items[vid], lang) for vid in heads}
+    changed = any(last_read(items[vid]) is not None and shown[vid] != [t["same"]] for vid in heads)
+    message = [t["opening" if changed else "to_read"]] if heads else []
+    for vid in heads:
+        message += ["", heads[vid], ""] + shown[vid]
+    decided = decided_lines(doc, labels)
+    message += ([""] if message and decided else []) + ([t["decided"]] + decided if decided else [])
     # (final review M3) the own decisions still ticked, as the `CHAT:` route shows them: one list he may untick
     own = [f"- {d['id']} — {d['text'].strip()}" for d in doc["decisions"]
            if not (d["answer"] is not None and voc.off_re.match(d["answer"]))]
@@ -4193,23 +4257,21 @@ def route(folder):
     it: its `Votre décision` empty, or holding no answer the page writes (build's note: the page shows it open). (Pass 75,
     audit 10 B-F3) A question whose `Dépend de Qnn=X` names a question decided otherwise cannot apply (`read` takes its
     `sans objet`): counted neither as a question nor for its `irréversible` choices; Qnn still to answer, or decided X: counted.
-    A diagram he has not approved: always the page, `Vnn: a diagram` among the reasons, whatever the criteria hold."""
+    A diagram he has not approved: always the page, `Vnn: a diagram` among the reasons, whatever the criteria hold.
+    (O34) Once he answered (answered_before()): `CONFIRM: ...`, the follow-up in the chat, or `PAGE: ...` with correction_of()'s reasons."""
     bar = criteria()
-    code, out, doc, _, _, _, info = check(folder)
+    code, out, doc, _, path, _, info = check(folder)
     if code:
         return code, out
-    # (O22) a correction round: confirmed in the chat (`confirm`), its one line
-    c = correction_of(doc)
-    if c["is"]:
-        return 0, [confirm_line(doc, c)] + info
+    # (O22, O34) once he answered, the chat (`confirm`), its one line, or the page for what the chat cannot show; never the criteria
+    c = correction_of(doc, os.path.dirname(path))
+    if answered_before(doc):
+        wait = " - correct it, then run `route` again (already corrected, or he wants it as it is: `confirm`)" if c["chat"] else ""
+        return 0, [confirm_line(doc, c) if c["is"] else "PAGE: " + "; ".join(c["page"]) + wait] + info
     todo = to_answer(doc)
     marked = [f"{q['id']} {f['letter']}" for q in todo for f in q["choices"] if f["irreversible"]]
-    # (O22 (4)) a later round: an item approved on its version counts for nothing (all approved, none looked at only: every item counts)
-    later = bool(doc["stamp"]) or any(ITEM_MARK in v["seen"] for v in doc["items"])
     judged = [v for v in doc["items"] if not v["info"]]  # (planning) an item looked at only always gets the page, by its own reason
-    shown = len([v for v in judged if v["id"] not in c["skip"]]) if later else len(judged)
-    if len(judged) == len(doc["items"]):  # beside an item looked at only, the page is due anyway: none counted
-        shown = shown or len(judged)
+    shown = len(judged)
     counts = {"questions": len(todo), "items": shown, "irreversible": len(marked)}
     said = {"questions": f"{len(todo)} question(s) to answer",
             "items": f"{shown} item(s) to validate",
@@ -4263,7 +4325,12 @@ def too_heavy(doc, weight):
 # ` — ` are one line and may hold ` — ` and `:` themselves.
 ANSWER_RE = re.compile(r"^([QVCD][0-9]+)\s*:\s*(.*)$")
 REMARK_RE = re.compile(r"^remarque\s*:\s*(.*)$")
-STAMP_RE = re.compile(r"^VALIDÉ ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})$")# (Pass 53, audit 2026-11-11 f F2) the copied text's last line names the version of the page it answers: the page's fp,
+STAMP_RE = re.compile(r"^VALIDÉ ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})$")
+# (O34) the line `read` leaves under the title, in the place of VALIDÉ, when words he typed changed the record of a folder whose
+# page is built: it enters the seed, so no page built before it is ever taken again (the same words typed twice included). The
+# next text of a page or of `confirm` removes it. The same in both languages
+TYPED_RE = re.compile(r"^CHAT ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3})$")
+# (Pass 53, audit 2026-11-11 f F2) the copied text's last line names the version of the page it answers: the page's fp,
 # its seed (`-` when empty: a first round) and each item's own fingerprint (`data-vfp`), in id order (`dump()` in
 # page_template.html). It matches no answer shape: an older `read` refuses it as `no line the page writes`. (Pass 80) After
 # the seed, the validation's identity (`job=`, its validation.id); a page built before Pass 80 writes none.
@@ -5321,7 +5388,8 @@ def write_back(text, doc, got):
     Each line keeps its own line end; an added line takes the file's first one (LF when none). (Task 2) Every line it adds,
     removes or fills is in the file's words (VOCAB[doc["lang"]]): `VALIDÉ` / `VALIDATED`, `Empreinte` / `Fingerprint`,
     `**Votre décision :**` / `**Your decision:**`, `decided autre` / `decided other`. (planning) Nothing is written under an
-    item shown for information; nothing at all when the page asks nothing (nothing_to_validate())."""
+    item shown for information; nothing at all when the page asks nothing (nothing_to_validate()). (O34) An item of got["keep"]
+    keeps its lines; got["typed"], the time of the words he typed, is written in the place of the stamp (TYPED_RE)."""
     if nothing_to_validate(doc):
         return text
     voc = VOCAB[doc.get("lang", "fr")]
@@ -5344,7 +5412,7 @@ def write_back(text, doc, got):
             # would hold both labels filled, which build refuses (grammar § 5, rule 13)
             fill(earlier, "")
     for v in doc["items"]:  # the verdict as pasted; emptied when the text has no line for the item (grammar § 9)
-        if v["info"]:
+        if v["info"] or v["id"] in got.get("keep", ()):
             continue
         a, field = got["v"].get(v["id"]), v["seen"]["votre verdict"]
         fill(field, a["rhs"] if a else "")
@@ -5369,10 +5437,12 @@ def write_back(text, doc, got):
             add[d["line"]] = ["  " + voc.own_answer + " " + got["d"][d["id"]]["rhs"]]
     top = doc["title_line"] or 0  # the line after the title; line 1 when there is no title
     for at in {0, top}:  # (D01) line 1 too: a title written since below the line an earlier read left there
-        if at < len(lines) and voc.stamp_re.match(lines[at].rstrip()):
+        if at < len(lines) and (voc.stamp_re.match(lines[at].rstrip()) or TYPED_RE.match(lines[at].rstrip())):
             drop.add(at + 1)
     if got["validated"]:
         add.setdefault(top, []).insert(0, voc.stamp + " " + got["validated"])
+    elif got.get("typed"):
+        add.setdefault(top, []).insert(0, "CHAT " + got["typed"])
     out = [[s, nl] for s in add.get(0, [])]
     for n, (line, end) in enumerate(zip(lines, ends), 1):
         if n not in drop:
@@ -5381,6 +5451,14 @@ def write_back(text, doc, got):
     for i, item in enumerate(out):  # only the last line has no line end
         item[1] = "" if i == len(out) - 1 else item[1] or nl
     return "".join(s + end for s, end in out)
+
+
+def record_of(doc):
+    """(O34) What the file holds of his answers: each question's by what it decides (`par défaut A` = `A`), each item's verdict with its
+    `Empreinte`, each unticked own decision."""
+    return ([(q["id"], q["seed"][1:] if q["seed"] and q["seed"][0] in ("letter", "default") else q["seen"]["votre decision"]["value"])
+             for q in doc["questions"]] + [(d["id"], d["answer"]) for d in doc["decisions"]]
+            + [[v["id"]] + [(v["seen"].get(k) or {}).get("value") for k in ("votre verdict", ITEM_MARK)] for v in doc["items"]])
 
 
 def identity(doc):
@@ -5410,13 +5488,72 @@ def version_gaps(ident, doc, job=None):
     return gaps
 
 
-def keep_seen(base, doc):
+def told_apart(pasted, doc, versions=None):
+    """(O34, D4) What a page's text says otherwise than questions.md, once his typed words or the AI's corrections moved it on -> one
+    phrase per line, in the file's order: the AI asks him these once. An answer counts by what it decides (`par défaut A` = `A`); one
+    asked again shows the earlier one; a verdict given on another version (`versions`: {Vnn: fingerprint}, None: unknown) is always told."""
+    voc, said, out = VOCAB[doc.get("lang", "fr")], {}, []
+    for raw in LINE_RE.split(unicodedata.normalize("NFC", pasted)):
+        s = in_words(raw.rstrip(), doc)
+        line, remark = ANSWER_RE.match(s), voc.remark_re.match(s)
+        if line or remark:
+            said.setdefault(line.group(1) if line else voc.remark, line.group(2) if line else remark.group(1))
+
+    def told(iid, held):
+        there = said.pop(iid, "")
+        out.append(f"{iid}: that page says {f'« {there} »' if there else 'nothing'}, {FILE_NAME} holds {held}")
+
+    def same(a, b):
+        return a == b or bool(a and b) and {a[0], b[0]} == {"letter", "default"} and a[1:] == b[1:]
+
+    moot = moot_ids(doc)
+    for q in sorted(doc["questions"], key=lambda q: number(q["id"])):
+        held, his = q["seen"]["votre decision"]["value"], answer_of(q, said.get(q["id"], ""))
+        if said.get(q["id"], "") == held or his and same(his, q["seed"]) or q["id"] in moot and (not his or his[0] == "moot"):
+            said.pop(q["id"], None)
+        else:
+            told(q["id"], f"« {held} »" if held else f"no answer: asked again, he had said « {q['prev']} »" if q["prev"] else "no answer")
+    for v in sorted((v for v in doc["items"] if not v["info"]), key=lambda v: number(v["id"])):
+        moved = versions is not None and v["id"] in versions and versions[v["id"]] != v["fp"]
+        if said.get(v["id"], "") == v["verdict"] and not moved and not v.get("stale"):
+            said.pop(v["id"], None)
+        else:
+            told(v["id"], (f"« {v['verdict']} »" if v["verdict"] else "no verdict") + (", the document changed since that page" if moved or v.get("stale") else ""))
+    for d in doc["decisions"]:
+        held = d["answer"] if d["answer"] is not None and voc.off_re.match(d["answer"]) else ""
+        if said.get(d["id"], "") == held:
+            said.pop(d["id"], None)
+        else:
+            told(d["id"], f"« {held} »" if held else "it ticked")
+    gone = [iid for iid in said if iid[0] in "QVD"]
+    for iid in said if gone or out or doc["typed"] else ():  # an id the file holds no more; his comments and his remark, kept in no file
+        out.append(f"{iid}: that page says « {said[iid]} », {FILE_NAME} holds no such line")
+    return out
+
+
+def not_taken(path, gaps, apart, where):
+    """(O34, D4) The refusal of a page's text the record moved on from: why, then each line to ask him about."""
+    return [f"FAIL {where}: {gap.replace(': build the page again and ask him again', '')}" for gap in gaps] + [f"FAIL {where}: {x}" for x in apart] + [
+        f"FAIL: this text answers another version of the page - {path} is unchanged; ask him once, in the chat, about each question and each "
+        f"correction that differs above, `read` his reply as typed words (no {IDENT_WORD} line), then run `route`: a document to approve is shown "
+        f"to him again by what it says, never approved by that reply (the same answers read twice change nothing and are read)"]
+
+
+def overtaken(ident, doc, base):
+    """(O34) Whether a copied text (`ident`: an IDENT_RE match) is the one of the page standing in the folder, that page overtaken since
+    by words he typed or by a corrected file: read() then says which lines differ."""
+    there = page_there(base, doc) if doc else None
+    return bool(there and there[:2] == (ident.group(1), ident.group(2).strip("-")) and (doc["typed"] or there[0] != fingerprint(doc)))
+
+
+def keep_seen(base, doc, versions=None):
     """(real-use 2026-12-18) After a read that wrote questions.md: a byte copy of each text item's file (`.md`, `.txt`) as
     seen\\<Vnn><ext>, replacing the earlier copy of that item; anything else in seen\\ is left as it is. The product's own,
     disposable copy (the next page marks what changed since: item_html); a copy that cannot be written is left out (nothing
-    is marked then), never a refusal: the answers are already written."""
+    is marked then), never a refusal: the answers are already written. (O34) Only the version the text names (`versions`: {Vnn:
+    fingerprint}, None: every one, as the documents' fp says), never a later one; never after words he typed, which name none."""
     for v in doc["items"]:
-        if v["text"] is None or not v["file"]:
+        if v["text"] is None or not v["file"] or versions is not None and versions.get(v["id"]) != v["fp"]:
             continue
         try:
             with open(os.path.join(base, v["file"]), "rb") as f:
@@ -5471,7 +5608,7 @@ def read(folder, ident=None, same_page=False):
     doc = stats["doc"]
     sends = nothing_to_validate(doc)  # (planning) `sent:` in place of `validated:`, and questions.md never written
     refused, got = read_answers(pasted, doc)
-    by_id = {v["id"]: v for v in doc["items"]}
+    by_id, voc_of = {v["id"]: v for v in doc["items"]}, VOCAB[doc.get("lang", "fr")]
     # (Pass 80, T13) the job the text or the documents answer, against this folder's validation.id: another job's
     # answers are refused whole, one line, whatever they hold (the same questions in two folders share fp and seed)
     carried = (ident or got["ident"] or {}).get("jobs") or set()
@@ -5517,6 +5654,9 @@ def read(folder, ident=None, same_page=False):
             return 1, guard
         if versions is not None:
             refused = sorted(refused + take_diagrams(doc, got, versions, base))
+        elif chat:
+            refused = sorted(refused + [(g["line"], f"{vid}: a diagram is changed on the page alone, never by words typed in the chat - remove this line")
+                                        for vid, g in got["g"].items()])
     # (O22) a chat confirmation: the text ends on the `chat-id` line `confirm` printed (his yes or no per changed item,
     # given in the chat, SKILL.md § 3). Read only while the folder is still that correction round, every item and every
     # decided question restated; `read` writes its VALIDÉ (the time of this reading), never the text
@@ -5530,8 +5670,8 @@ def read(folder, ident=None, same_page=False):
             return 1, [f"FAIL {ANSWERS_NAME}:{stamp_at}: a chat confirmation holds no {word} line - read writes it",
                        f"FAIL: 1 line of {answers} refused - {path} is unchanged; remove that line (his yes in the chat is "
                        f"the approval: read writes its {word} line)"]
-        c = correction_of(doc)
-        if not c["is"]:
+        c = correction_of(doc, base)
+        if not c["chat"]:
             return 1, [f"FAIL: this chat-id text answers no correction round any more ({'; '.join(c['page'])}) - {path} is "
                        f"unchanged; build the page (§ 4)"]
         fv = VOCAB[doc.get("lang", "fr")]
@@ -5550,7 +5690,7 @@ def read(folder, ident=None, same_page=False):
                    f"confirmation restates it: expected `{d['id']} : {d['answer']}`" for d in doc["decisions"]
                    if d["answer"] is not None and fv.off_re.match(d["answer"]) and d["id"] not in got["d"]]
         absent += [f"FAIL {ANSWERS_NAME}:{got['v'][vid]['line']}: {vid} was not shown in the chat and stands approved - its "
-                   f"line stays `{vid} : {fv.ok}`; to reopen it, build the page (§ 4)"
+                   f"line stays `{vid} : {fv.ok}`; he reopens it: save his words as a typed reply (no {CHAT_WORD} line), `read` them, correct, then `confirm` again"
                    for vid in c["skip"] if vid in got["v"] and got["v"][vid]["kind"] != "ok"]
         absent += [f"FAIL {ANSWERS_NAME}:{g['line']}: {vid}: a diagram is changed on the page alone, never in a chat confirmation - remove "
                    f"this line; to let him change it, build the page (§ 4)" for vid, g in got["g"].items()]
@@ -5571,13 +5711,6 @@ def read(folder, ident=None, same_page=False):
                 f"confirm printed and his reply: an answer of his that names no element, or reads two ways, is asked back in "
                 f"one line, never chosen for him"]
         got["validated"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    # (owner 2026-12-15, audit 14 F4) nor can it restate an item's verdict (approved on the page alone, SKILL.md § 3): read,
-    # it would empty every `Votre verdict`, `Empreinte` and the VALIDÉ line. Refused whole, one line naming the page
-    # (planning) an item shown for information holds none of them: a chat reply beside it is read as with no item
-    if chat and any(not v["info"] for v in doc["items"]):
-        return 1, [f"FAIL: this text holds no {IDENT_WORD} line (a chat reply) and {FILE_NAME} holds an item to validate, "
-                   f"approved on the page alone - {path} is unchanged; give the owner the page "
-                   f"{os.path.join(base, PAGE_NAME)} and read the text it copies"]
     # (Pass 67, T11) a text with no page-id line (a chat reply, or a page built before Pass 53) replaces every answer:
     # a decided question it leaves out would be emptied, an earlier decision erased. Refused, each one named with the line
     # that restates it; a decided question = as `route` and the page read it (an answer the page writes). (Pass 75, audit 10
@@ -5595,6 +5728,13 @@ def read(folder, ident=None, same_page=False):
         f"{IDENT_WORD} line would tick it again: expected `{d['id']} : {d['answer']}` (he said since that he accepts it: remove "
         f"this line of {FILE_NAME} first)" for d in off]
     left = " and ".join([f"{len(lost)} decided question(s)"] * bool(lost) + [f"{len(off)} own decision(s) he unticked"] * bool(off))
+    # (O34, D4) a page's text the record moved on from: its lines no longer fit the file; what differs is said, never « copy it again »
+    said_id = ident or got["ident"]
+    if refused and said_id is not None and not via_chat and not any(vid in got["g"] for vid in by_id):
+        gaps = version_gaps(said_id, doc, job)
+        apart = told_apart(pasted, doc, said_id["v"]) if gaps else []
+        if apart:
+            return 1, not_taken(path, gaps, apart, ANSWERS_NAME)
     if refused:
         return 1, told + [
             f"FAIL: {len(refused)} line(s) of {answers} refused" + (f", {left} left out" if left else "")
@@ -5612,11 +5752,9 @@ def read(folder, ident=None, same_page=False):
             f"{IDENT_WORD} line (a chat reply) restates every decided question of {FILE_NAME} as written, or gives his new answer"
             + ("; every own decision he unticked too" if off else "")]
     ident = ident or got["ident"]
-    if ident is None:  # a page built before Pass 53: its answers name no version, never read as an approval
-        # (audit 14 F4) in a folder holding an item such a text is refused above: `held` is kept for a text that reaches here
-        # some other way
-        # (Pass 53 review A-001) nor an item's `bon pour moi`: written with the item's version now, the next page would
-        # start it approved; left out, the item stays unreviewed and is asked again (`à corriger` approves nothing: kept)
+    if ident is None:  # words he typed in the chat: they name no version, never read as an approval
+        # (Pass 53 review A-001; O34) an item's `bon pour moi` is never written: it would approve a version he may not have seen;
+        # `à corriger` approves nothing: written, on the item as it is now. An item he does not name keeps its lines
         held = sorted((vid for vid, a in got["v"].items() if a["kind"] == "ok"), key=number)
         left = ([f"{'ENVOYÉ' if sends else 'VALIDÉ'} {got['validated']}"] if got["validated"] else []) + [f"{vid} : bon pour moi" for vid in held]
         draft = (f"draft: no {IDENT_WORD} line (an older page, or a text the page did not copy)"
@@ -5624,22 +5762,38 @@ def read(folder, ident=None, same_page=False):
         got["validated"] = None
         for vid in held:
             del got["v"][vid]
+        got["keep"] = {v["id"] for v in doc["items"] if v["id"] not in got["v"]}
+        if doc["typed"] or os.path.isfile(os.path.join(base, PAGE_NAME)):
+            got["typed"] = datetime.datetime.now().isoformat(" ", "milliseconds")
     # the bytes this read would write, whole, before anything is written; under a diagram he changed, the `Empreinte` of his version
     new = write_back(text, dict(doc, items=[got["g"].get(v["id"], {}).get("his", v) for v in doc["items"]]), got)
+    if ident is None and not sends:
+        # (O34, D1) typed words that change no answer (a remark, a « bon pour moi ») write nothing: an earlier VALIDÉ stays
+        still, judged_now, there = record_of(doc) == record_of(lint(new, base)[2]["doc"]), [v for v in doc["items"] if not v["info"]], page_there(base, doc)
+        new = text if still else new
+        stands = still and bool(doc["stamp"]) and not got["c"] and not to_answer(doc) and all(approved(v) for v in judged_now)
+        if still and (judged_now or stands or there):
+            tail = " - nothing to record, the answers held are unchanged" + (
+                "" if stands else "; his approval: he clicks « Valider » on the page he has, or, if he prefers the chat, run `confirm`"
+                if there and there[:2] == (fingerprint(doc), second_round(doc)[0]) else "; his approval: run `route`")
+        elif judged_now or there:
+            tail = (" - recorded, never as an approval; tell him not to validate the page still open any more (its text will be refused), "
+                    "correct what he asks, then run `route`")
+        else:
+            tail = DRAFT_TAIL
+        draft = draft[:-len(DRAFT_TAIL)] + tail
     if via_chat:
-        # (Codex F1) a question his new answer makes apply: answered in the chat, or on the page for an irreversible choice
+        # (Codex F1; O34) a question his new answer makes apply: answered in the chat too, its irreversible choices named
         was_moot, (_, _, after) = moot_ids(doc), lint(new, base)
         line_of_q = {q["id"]: q["seen"]["votre decision"]["line"] for q in doc["questions"]}
         # only an answer makes one apply: a parent he left `pas clair` decides nothing yet
         said_now = {q["id"]: settled(q["seed"]) for q in after["doc"]["questions"]}
         newly = [q for q in after["doc"]["questions"] if q["id"] in was_moot and q["id"] not in moot_ids(after["doc"])
                  and said_now[q["depends"][0]]]
-        told = [f"FAIL {FILE_NAME}:{line_of_q[q['id']]}: {q['id']} now applies (his answer to {q['depends'][0]}) and holds a "
-                f"choice tagged {VOCAB[doc.get('lang', 'fr')].irreversible_word} - build the page (§ 4): such a choice is "
-                f"never confirmed in the chat" for q in newly if any(f["irreversible"] for f in q["choices"])]
-        told += [f"FAIL {FILE_NAME}:{line_of_q[q['id']]}: {q['id']} now applies (his answer to {q['depends'][0]}) and "
-                 f"{ANSWERS_NAME} holds no answer for it - ask it in the chat (grammar § 3), then add its line"
-                 for q in to_answer(after["doc"]) if q in newly]
+        told = [f"FAIL {FILE_NAME}:{line_of_q[q['id']]}: {q['id']} now applies (his answer to {q['depends'][0]}) and "
+                f"{ANSWERS_NAME} holds no answer for it - ask it in the chat (grammar § 3)"
+                + "".join(f", its choice {f['letter']} said {VOCAB[doc['lang']].irreversible_word}" for f in q["choices"] if f["irreversible"])
+                + ", then add its line" for q in to_answer(after["doc"]) if q in newly and not q["seed"]]
         if told:
             return 1, told + [f"FAIL: a chat confirmation refused - {path} is unchanged"]
     gaps = version_gaps(ident, doc, job) if ident is not None else []
@@ -5662,6 +5816,10 @@ def read(folder, ident=None, same_page=False):
     if gaps and (new != text or sends or theirs or undone):
         # a draft read from that page is confirmed in chat; a page built again would start without its comments and its `à corriger`
         seed_only = seed_only and not theirs
+        # (O34, D4) what that text says otherwise; a diagram's own refusals keep their words
+        apart = [] if via_chat or sends or theirs or undone or why else told_apart(pasted, then if seed_only else doc, ident["v"])
+        if apart:
+            return 1, not_taken(path, gaps, apart, ANSWERS_NAME)
         if via_chat:  # (re-check S5) a chat-id text is answered by confirm again, never by a page
             gaps = [g.replace("build the page again and ask him again", "run `confirm` again and show him the new message")
                     for g in gaps]
@@ -5680,7 +5838,11 @@ def read(folder, ident=None, same_page=False):
             + ("" if sends else " (the same answers read twice change nothing and are read)")]
 
     def said():
-        out = [ok_line(path, stats)] + contract(doc, got)
+        # (O34) an item his typed words do not name: its verdict as the file holds it, on the version of now; an earlier VALIDÉ that stands
+        held = {v["id"]: voc_of.verdict_re.match(unicodedata.normalize("NFC", v["verdict"])) for v in doc["items"] if v["id"] in got.get("keep", ())}
+        kept = {v["id"]: {"kind": voc_of.verdicts[held[v["id"]].group(1)], "words": held[v["id"]].group(2) or ""} for v in doc["items"]
+                if held.get(v["id"]) and (v["seen"].get(ITEM_MARK) or {}).get("value") in (None, v["fp"], v["fix_fp"])}
+        out = [ok_line(path, stats)] + contract(doc, dict(got, v={**got["v"], **kept}, validated=doc["stamp"] if ident is None and not sends and stands else got["validated"]))
         return out if ident is not None else out[:-1] + [draft] + out[-1:]
     if sends:
         return 0, said()
@@ -5692,9 +5854,10 @@ def read(folder, ident=None, same_page=False):
     mark = b"\xef\xbb\xbf" if bom else b""
     if any("his" in g for g in got["g"].values()):
         save_his_version(path, mark + text.encode("utf-8"), mark + new.encode("utf-8"), doc, got, base)
-    elif new != text or not got["g"]:  # his text read again, its diagram already in the file: nothing is written
+    elif new != text or not got["g"] and ident is not None:  # his text read again, its diagram already in the file: nothing is written
         write_file(path, mark + new.encode("utf-8"))
-    keep_seen(base, doc)
+    if ident is not None:
+        keep_seen(base, doc, ident["v"])
     return 0, said()
 
 
@@ -5857,7 +6020,8 @@ def read_db(folder):
                          f"of the page's collection {EXPORT_DIR}: an empty export is never read as unanswered")
     fails, _, stats = lint(text, base)
     fp = None if fails else fingerprint(stats["doc"])
-    refused, docs, stamp, seeds, jobs = [], [], None, set(), set()
+    refused, docs, stamp, seeds, jobs, late = [], [], None, set(), set(), []
+    ours = (job_of(base) or (None,))[0]
     # (his version of a diagram) the same export read again: its documents name the page as it was before his version replaced a file
     shown_then, drawn = None if fails else export_before(entries, stats["doc"], base), {}
     fp = shown_then["fp"] if shown_then else fp
@@ -5884,6 +6048,8 @@ def read_db(folder):
             refused.append(f"FAIL {shown}: its `diagram` is not what the page writes - expected, on a Vnn document alone, one line of text: "
                            f"{DIAG_LINE_TEXT}")
         elif fp is not None and doc["fp"] != fp:
+            if ours and doc.get("job") == ours and not doc.get("diagram") and not entry_comments(doc["line"], stats["doc"]):
+                late.append((doc_order(q), q, doc["line"], shown))  # (O34, D4) this folder's own page, before a file was corrected
             refused.append(f"FAIL {shown}: written by a page of other questions (fp {doc['fp']}, expected {fp}) - "
                            f"expected the export of the artifact built from this {FILE_NAME}"
                            + ("; a comment on an entry: the planning changed since that page was built, if it is this one: build the "
@@ -5900,6 +6066,10 @@ def read_db(folder):
             jobs.add(doc.get("job") if isinstance(doc.get("job"), str) else None)  # (Pass 80) its validation, read below
             if q == "valide":
                 stamp = doc
+    if late and len(late) == len(refused):
+        then = sorted({d["fp"] for _, d, _ in entries if isinstance(d, dict) and isinstance(d.get("fp"), str)} - {fp})
+        return 1, not_taken(path, [f"the page changed since these documents were written (fp {', '.join(then)}, now {fp})"],
+                            told_apart("\n".join(d[2] for d in sorted(late + docs)), stats["doc"]), EXPORT_DIR)
     if refused:
         return 1, refused + [f"FAIL: {len(refused)} document(s) of {export if os.path.isdir(export) else listing} refused - nothing written; export the "
                              f"page's collection again, or publish the page built from this {FILE_NAME}"]
@@ -6052,7 +6222,7 @@ def read_clipboard(folder, grab=None, stamp=None):
     guard = entry_guard(*said) or diagram_guard(*said) if doc and same_stamp(lines, stamp, doc) else []
     if guard:
         return 1, guard
-    if earlier_version(ident, doc, job[0]) and not text_again(said[0], doc, said[2], base):
+    if earlier_version(ident, doc, job[0]) and not text_again(said[0], doc, said[2], base) and not overtaken(ident, doc, base):
         raise UsageError("the clipboard holds a copied text of an earlier version of this page - nothing written; "
                          "ask him to paste his answers in the chat")
     if not same_stamp(lines, stamp, doc):
@@ -6142,7 +6312,7 @@ def read_window(folder, stamp=None):
     guard = entry_guard(*said) or diagram_guard(*said) if doc and same_stamp(lines, stamp, doc) else []
     if guard:
         return 1, guard
-    if earlier_version(ident, doc, job[0]) and not text_again(said[0], doc, said[2], base):
+    if earlier_version(ident, doc, job[0]) and not text_again(said[0], doc, said[2], base) and not overtaken(ident, doc, base):
         raise UsageError(f"{WINDOW_ANSWERS_NAME} holds a copied text of an earlier version of this page - nothing "
                          f"written; save his message as answers.txt and run read --paste")
     if not same_stamp(lines, stamp, doc):
